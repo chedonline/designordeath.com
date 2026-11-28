@@ -170,7 +170,11 @@ body {
   white-space: nowrap;
   display: inline-flex;
 }
+.kern-block { display: inline-flex; flex-direction: column; align-items: center; gap: 0.16em;
+  font-weight: 700; line-height: 1; }
+.kern-block .kern-word { font-size: inherit; }
 .kern-letter { display: inline-block; }
+.kern-target { touch-action: none; z-index: 1; }
 .kern-target {
   cursor: grab;
   color: var(--ink);
@@ -195,6 +199,18 @@ body {
 .pad-only { display: none; color: var(--muted); font-size: 12.5px; letter-spacing: 0.02em; }
 body[data-pad="1"] .pad-only { display: block; }
 .mg-focus { outline: 2px solid var(--ink); outline-offset: 3px; }
+.mg-idle { opacity: 0.4; }   /* one stick / keyboard: the piece you are not holding yet */
+
+/* ---------- LEAD! (even leading, one loose line per hand) ---------- */
+.lead-wrap { text-align: center; user-select: none; }
+.lead-block { display: inline-block; text-align: left; font-weight: 600; padding-left: 20px; }
+.lead-serif { font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
+.lead-line { position: relative; white-space: nowrap; }
+.lead-loose { cursor: grab; touch-action: none; }
+.lead-loose::before { content: ""; position: absolute; left: -20px; top: 50%; width: 10px; height: 3px;
+  margin-top: -1.5px; background: var(--accent); border-radius: 2px; }
+.lead-good, .lead-fix { transition: transform .2s ease; }
+.lead-good::before { background: var(--good); }
 
 /* ---------- STRAIGHTEN! (hang it level, one hand per side) ---------- */
 .str-wrap { position: relative; width: min(86vw, 340px); height: 320px;
@@ -250,6 +266,11 @@ body[data-input="pointer"] .halve-cut { display: block; }
   background: var(--accent); cursor: grab; touch-action: none;
 }
 .center-obj:active { cursor: grabbing; }
+.center-badge { border-radius: 50%; }
+.center-badge-sq { border-radius: 24%; }
+.center-mark { position: absolute; left: 50%; top: 50%; z-index: 4; cursor: grab; touch-action: none; }
+.center-mark svg { display: block; }
+.center-mark polygon { fill: var(--bg); }
 .center-circle { border-radius: 50%; }
 .center-square { border-radius: 3px; }
 .center-triangle { background: transparent !important;

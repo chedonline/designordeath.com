@@ -112,7 +112,8 @@
         lose: () => this.onResult(false)
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
-      this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
+      // a game may ask for more clock (two-handed games set  time: 1.5)
+      this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS) * (this.current.game.time || 1);
       this.startTimer(this._duration);
     },
 

@@ -79,6 +79,51 @@
     };
   }
 
+  // Two loose pieces, two hands. With a two-stick pad the left stick carries
+  // piece 0 and the right stick piece 1, and RT / Ⓐ sets both. With one stick or
+  // the keyboard you place one, confirm, place the other, confirm. With a
+  // pointer you drag each piece; it settles once both have been dropped.
+  //   o.nodes [a, b] · o.move(i, dx, dy) px · o.reset() · o.finish()
+  function twoHands(ctx, o) {
+    const both = ctx.twin && ctx.input === "pad";
+    const seq = !both && ctx.input !== "pointer";
+    let active = 0, touched = false, done = false;
+    const dropped = [false, false];
+    const focus = (i) => o.nodes.forEach((n, k) => n.classList.toggle("mg-idle", i >= 0 && k !== i));
+    if (seq) focus(0);
+    const end = () => { if (done) return; done = true; focus(-1); o.finish(); };
+    const mv = (i, dx, dy) => { if (done || (!dx && !dy)) return; touched = true; o.move(i, dx, dy); };
+    const detach = o.nodes.map((n, i) => {
+      let lx = 0, ly = 0;
+      return drag2d(n, {
+        onMove(dx, dy) { mv(i, dx - lx, dy - ly); lx = dx; ly = dy; },
+        onEnd(dx, dy) {
+          mv(i, dx - lx, dy - ly); lx = ly = 0;
+          dropped[i] = true;
+          if (dropped[0] && dropped[1]) end();
+        }
+      });
+    });
+    ctx.controls({
+      nudge(dx, dy, f) {
+        const kx = f ? f.kx : 0, ky = f ? f.ky : 0;
+        if (!ctx.twin) { mv(active, dx, dy); return; }
+        mv(active, kx, ky);                                    // d-pad / arrows
+        mv(both ? 0 : active, dx - kx, dy - ky);               // left stick
+      },
+      nudge2(dx, dy) { mv(1, dx, dy); },
+      cancel() { if (done) return; active = 0; if (seq) focus(0); o.reset(); },
+      confirm() {
+        if (done) return;
+        if (both || active === 1) end(); else { active = 1; focus(1); }
+      }
+    });
+    return { destroy() { detach.forEach(f => f()); }, timeUp() { if (touched) end(); } };
+  }
+  const twoHint = (ctx, pointer, what, verb) => how(ctx, pointer,
+    ctx.twin ? "one stick per " + what + " · RT or Ⓐ to " + verb : "stick moves one · Ⓐ for the next · Ⓐ to " + verb,
+    "arrows move one · Enter for the next · Enter to " + verb);
+
   // HSL -> contrast vs white (for PICK!).
   function hslLum(h, s, l) {
     s /= 100; l /= 100;
@@ -107,61 +152,66 @@
 
   const MICROGAMES = {
 
-    // ---------- KERN! — drag the loose letter to fix the spacing ----------
+    // ---------- KERN! — two loose letters, one per hand; set the type ----------
+    // The phrase says what to do ("TOO CLOSE", "MIND THE GAP"). Two of its
+    // letters have drifted, sideways and off the baseline; put each back where
+    // it belongs. Phrases live in data/content.js:  [X] marks a loose letter,
+    // "/" breaks the line.
     kern: {
       id: "kern",
       command: "KERN!",
+      time: 1.5,
       create(stage, ctx) {
-        const words = (ctx.content && ctx.content.words) || ["DESIGN"];
-        const word = words[Math.floor(ctx.rng() * words.length)];
-        const idx = 1 + Math.floor(ctx.rng() * Math.max(1, word.length - 2));
-        const tolerance = Math.max(3, 9 - (ctx.difficulty - 1) * 1.5);
-        const maxWrong = 22 + ctx.difficulty * 6;
-        let offset = sign(ctx.rng) * (maxWrong * (0.6 + 0.4 * ctx.rng()));
+        const c = ctx.content || {};
+        let src = (c.phrases && c.phrases.length) ? pick(ctx.rng, c.phrases) : null;
+        if (!src || src.split("[").length !== 3) {             // fallback: one word, two interior letters
+          const w = pick(ctx.rng, c.words || ["DESIGN", "LAYOUT"]);
+          const i = 1 + Math.floor(ctx.rng() * Math.max(1, w.length - 4));
+          const j = Math.min(w.length - 2, i + 2);
+          src = w.split("").map((ch, k) => (k === i || k === j) ? "[" + ch + "]" : ch).join("");
+        }
+        const longest = Math.max.apply(null, src.replace(/[\[\]]/g, "").split("/").map(r => r.length));
+        const fs = clamp(Math.min(stage.clientWidth || 360, 560) / (longest * 0.72), 38, 104);
+        const k = clamp(fs / 90, 0.55, 1.1);
+        const tol = Math.max(4, 10 - (ctx.difficulty - 1) * 1.5);
+        const maxWrong = (20 + ctx.difficulty * 5) * k;
 
         const wrap = el("div", "kern-wrap");
-        const row = el("div", "kern-word");
-        const letters = [];
-        for (let i = 0; i < word.length; i++) {
-          const s = el("span", "kern-letter", word[i]);
-          if (i === idx) {
-            s.classList.add("kern-target");
-            s.style.transform = "translateX(" + offset + "px)";
-          }
+        const block = el("div", "kern-block");
+        block.style.fontSize = fs.toFixed(1) + "px";
+        const targets = [];
+        let row = el("div", "kern-word"), loose = false;
+        for (const ch of src) {
+          if (ch === "/") { block.appendChild(row); row = el("div", "kern-word"); continue; }
+          if (ch === "[") { loose = true; continue; }
+          if (ch === "]") continue;
+          const s = el("span", "kern-letter", ch === " " ? " " : ch);
+          if (loose) { s.classList.add("kern-target"); targets.push(s); loose = false; }
           row.appendChild(s);
-          letters.push(s);
         }
-        wrap.appendChild(row);
-        wrap.appendChild(el("div", "mg-hint", how(ctx,
-          "drag the highlighted letter to fix the spacing",
-          "nudge the letter with the stick · Ⓐ to set",
-          "arrow keys nudge the letter · Enter to set")));
+        block.appendChild(row);
+        wrap.appendChild(block);
+        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both loose letters back into place", "letter", "set")));
         stage.appendChild(wrap);
 
-        const target = letters[idx];
-        const start = offset;
-        let settled = false, touched = false;
-        function finish() {
-          if (settled) return; settled = true;
-          const won = Math.abs(offset) <= tolerance;
-          target.style.transform = "translateX(0px)";
-          target.classList.add(won ? "kern-good" : "kern-fix");
-          if (won) ctx.win(); else ctx.lose();
-        }
-        const detach = ctx.onDrag(target, {
-          onMove(dx) { if (settled) return; target.style.transform = "translateX(" + (offset + dx) + "px)"; },
-          onEnd(dx) { if (settled) return; offset += dx; finish(); }
+        const offs = targets.map(() => [
+          sign(ctx.rng) * maxWrong * rand(ctx.rng, 0.6, 1),
+          sign(ctx.rng) * maxWrong * rand(ctx.rng, 0.25, 0.6)
+        ]);
+        const start = offs.map(o => o.slice());
+        const show = (i) => { targets[i].style.transform = "translate(" + offs[i][0] + "px," + offs[i][1] + "px)"; };
+        show(0); show(1);
+        const lim = maxWrong * 2.5;
+        return twoHands(ctx, {
+          nodes: targets,
+          move(i, dx, dy) { offs[i][0] = clamp(offs[i][0] + dx, -lim, lim); offs[i][1] = clamp(offs[i][1] + dy, -lim, lim); show(i); },
+          reset() { offs.forEach((o, i) => { o[0] = start[i][0]; o[1] = start[i][1]; show(i); }); },
+          finish() {
+            const ok = offs.map(o => Math.hypot(o[0], o[1]) <= tol);
+            targets.forEach((t, i) => { t.style.transform = "translate(0px,0px)"; t.classList.add(ok[i] ? "kern-good" : "kern-fix"); });
+            if (ok[0] && ok[1]) ctx.win(); else ctx.lose();
+          }
         });
-        ctx.controls({
-          nudge(dx) {
-            if (settled) return; touched = true;
-            offset = clamp(offset + dx, -maxWrong * 2, maxWrong * 2);
-            target.style.transform = "translateX(" + offset + "px)";
-          },
-          cancel() { if (settled) return; offset = start; target.style.transform = "translateX(" + offset + "px)"; },
-          confirm: finish
-        });
-        return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
       }
     },
 
@@ -172,132 +222,138 @@
     align: {
       id: "align",
       command: "ALIGN!",
+      time: 1.5,
       create(stage, ctx) {
         const horiz = ctx.rng() < 0.6;                        // horizontal vs vertical alignment
         const edge = horiz ? pick(ctx.rng, ["flex-start", "flex-end", "center"])
                            : pick(ctx.rng, ["flex-start", "flex-end", "center"]);
-        const n = 4;
-        const strayIdx = Math.floor(ctx.rng() * n);
+        // five bars, two of them strays (one per hand); three stay put and set the edge
+        const n = 5;
+        const a = Math.floor(ctx.rng() * n);
+        const b = (a + 1 + Math.floor(ctx.rng() * (n - 1))) % n;
+        const strayIdx = [Math.min(a, b), Math.max(a, b)];
         const tol = Math.max(4, 10 - (ctx.difficulty - 1) * 1.5);
         const maxWrong = 24 + ctx.difficulty * 7;
-        let off = sign(ctx.rng) * (maxWrong * (0.6 + 0.4 * ctx.rng()));
+        const offs = strayIdx.map(() => sign(ctx.rng) * (maxWrong * (0.6 + 0.4 * ctx.rng())));
+        const start = offs.slice();
 
         const wrap = el("div", "align-wrap" + (horiz ? "" : " align-vert"));
         const stack = el("div", "align-stack");
         stack.style.alignItems = edge;                        // establishes the shared edge
-        let stray = null;
+        const strays = [];
         for (let i = 0; i < n; i++) {
           const bar = el("div", "align-bar");
           if (horiz) bar.style.width = Math.round(rand(ctx.rng, 42, 96)) + "%";
           else bar.style.height = Math.round(rand(ctx.rng, 46, 128)) + "px";
-          if (i === strayIdx) {
-            bar.classList.add("align-stray");
-            bar.style.transform = horiz ? "translateX(" + off + "px)" : "translateY(" + off + "px)";
-            stray = bar;
-          }
+          if (strayIdx.indexOf(i) >= 0) { bar.classList.add("align-stray"); strays.push(bar); }
           stack.appendChild(bar);
         }
         wrap.appendChild(stack);
-        wrap.appendChild(el("div", "mg-hint", how(ctx,
-          "drag the red one into alignment with the rest",
-          "nudge the red one into line · Ⓐ to set",
-          "arrow keys nudge the red one · Enter to set")));
+        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both red ones into line with the rest", "red one", "set")));
         stage.appendChild(wrap);
 
-        const start = off;
-        let settled = false, touched = false;
-        const show = (v) => { stray.style.transform = horiz ? "translateX(" + v + "px)" : "translateY(" + v + "px)"; };
-        function finish() {
-          if (settled) return; settled = true;
-          const won = Math.abs(off) <= tol;
-          stray.style.transform = "translate(0px,0px)";
-          stray.classList.add(won ? "align-good" : "align-fix");
-          if (won) ctx.win(); else ctx.lose();
-        }
-        const detach = drag2d(stray, {
-          onMove(dx, dy) { if (settled) return; show(off + (horiz ? dx : dy)); },
-          onEnd(dx, dy) { if (settled) return; off += horiz ? dx : dy; finish(); }
+        const show = (i) => { strays[i].style.transform = horiz ? "translateX(" + offs[i] + "px)" : "translateY(" + offs[i] + "px)"; };
+        show(0); show(1);
+        return twoHands(ctx, {
+          nodes: strays,
+          move(i, dx, dy) { offs[i] = clamp(offs[i] + (horiz ? dx : dy), -maxWrong * 2, maxWrong * 2); show(i); },
+          reset() { offs[0] = start[0]; offs[1] = start[1]; show(0); show(1); },
+          finish() {
+            const ok = offs.map(o => Math.abs(o) <= tol);
+            strays.forEach((s, i) => { s.style.transform = "translate(0px,0px)"; s.classList.add(ok[i] ? "align-good" : "align-fix"); });
+            if (ok[0] && ok[1]) ctx.win(); else ctx.lose();
+          }
         });
-        ctx.controls({
-          nudge(dx, dy) {
-            if (settled) return; touched = true;
-            off = clamp(off + (horiz ? dx : dy), -maxWrong * 2, maxWrong * 2);
-            show(off);
-          },
-          cancel() { if (settled) return; off = start; show(off); },
-          confirm: finish
-        });
-        return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
       }
     },
 
-    // ---------- CENTER! — no frame; center the object in the viewport ----------
-    // Shape + size vary. The reference is the play area's own edges.
+    // ---------- CENTER! — two centers, two hands; the second one is optical ----------
+    // Left hand: put the badge dead-center in the bare play field (no frame).
+    // Right hand: put the arrow dead-center in the badge. An arrow's weight sits
+    // toward its base, so the box-centered position LOOKS off; what is judged is
+    // the optical center (the triangle's centroid). Size, proportion and
+    // direction change every round.
     center: {
       id: "center",
       command: "CENTER!",
+      time: 1.5,
       create(stage, ctx) {
         const arena = stage.parentElement || stage;           // the visible play field
-        const shape = pick(ctx.rng, ["circle", "square", "triangle", "text"]);
-        const scale = pick(ctx.rng, [0.85, 1.15, 1.6]);
-        const size = Math.round(34 * scale);
-        const tol = Math.max(9, 24 - (ctx.difficulty - 1) * 3);
+        const d = ctx.difficulty;
+        const S = pick(ctx.rng, [104, 124, 148]);             // badge diameter
+        const h = S * 0.42, bw = h * pick(ctx.rng, [0.9, 1.05, 1.2]);
+        const rot = pick(ctx.rng, [0, 90, 180, 270]) * DEG;
+        const cr = Math.cos(rot), sr = Math.sin(rot);
+        const turn = (p) => [p[0] * cr - p[1] * sr, p[0] * sr + p[1] * cr];
+        const tri = [[-h / 2, -bw / 2], [h / 2, 0], [-h / 2, bw / 2]].map(turn);
+        const cen = turn([-h / 6, 0]);                        // centroid, from the arrow's box center
+        const tol = Math.max(9, 24 - (d - 1) * 3);            // badge in field
+        const tolIn = Math.max(4, 11 - (d - 1) * 2);          // arrow in badge (box-centering stops passing)
 
-        // bound the starting offset so the object stays fully on-field
+        // bound the starting offset so the badge stays fully on-field
         const rect = arena.getBoundingClientRect();
-        const bound = Math.max(60, Math.min(rect.width, rect.height) / 2 - size - 16);
-        const maxWrong = Math.min(bound, 60 + ctx.difficulty * 12);
+        const bound = Math.max(40, Math.min(rect.width, rect.height) / 2 - S / 2 - 16);
+        const maxWrong = Math.min(bound, 50 + d * 10);
         const ang = ctx.rng() * Math.PI * 2;
         const r = maxWrong * (0.6 + 0.4 * ctx.rng());
         let ox = Math.cos(ang) * r, oy = Math.sin(ang) * r;
+        // the arrow starts clearly off its optical center, somewhere inside the badge
+        const L = S / 2 - h * 0.5;
+        const ang2 = ctx.rng() * Math.PI * 2, r2 = rand(ctx.rng, 15, 24);
+        let mx = clamp(-cen[0] + Math.cos(ang2) * r2, -L, L), my = clamp(-cen[1] + Math.sin(ang2) * r2, -L, L);
+        const start = [ox, oy, mx, my];
 
-        const obj = el("div", "center-obj center-" + shape);
-        if (shape === "text") { obj.textContent = "Aa"; obj.style.fontSize = Math.round(size * 0.9) + "px"; }
-        else { obj.style.width = size + "px"; obj.style.height = size + "px"; }
-        const place = () => { obj.style.transform = "translate(-50%,-50%) translate(" + ox + "px," + oy + "px)"; };
+        const badge = el("div", "center-obj center-badge" + (ctx.rng() < 0.5 ? " center-badge-sq" : ""));
+        badge.style.width = S + "px"; badge.style.height = S + "px";
+        const M = Math.ceil(Math.max(h, bw)) + 4;
+        const mark = el("div", "center-mark");
+        mark.style.width = M + "px"; mark.style.height = M + "px";
+        const svg = svgEl("svg", { viewBox: (-M / 2) + " " + (-M / 2) + " " + M + " " + M, width: M, height: M });
+        svg.appendChild(svgEl("polygon", { points: ptsAttr(tri) }));
+        mark.appendChild(svg);
+        const place = () => {
+          badge.style.transform = "translate(-50%,-50%) translate(" + ox + "px," + oy + "px)";
+          mark.style.transform = "translate(-50%,-50%) translate(" + (ox + mx) + "px," + (oy + my) + "px)";
+          // test hook: px the arrow still has to travel to sit on its optical center
+          badge.dataset.mark = (-(mx + cen[0])).toFixed(2) + "," + (-(my + cen[1])).toFixed(2);
+        };
         place();
-        arena.appendChild(obj);
+        arena.appendChild(badge);
+        arena.appendChild(mark);
 
         const hint = el("div", "mg-hint center-hint", how(ctx,
-          "drag it dead-center — no frame, trust your eye",
-          "steer it dead-center · Ⓐ to set",
-          "arrow keys steer it dead-center · Enter to set"));
+          "drag the badge dead-center, then the arrow dead-center in it",
+          ctx.twin ? "left stick: the badge · right stick: the arrow · RT or Ⓐ to set"
+                   : "stick moves the badge · Ⓐ for the arrow · Ⓐ to set",
+          "arrows move the badge · Enter for the arrow · Enter to set"));
         arena.appendChild(hint);
         const cross = el("div", "center-cross");
         cross.appendChild(el("div", "center-cross-v"));
         cross.appendChild(el("div", "center-cross-h"));
         arena.appendChild(cross);
 
-        let settled = false, touched = false;
-        function finish() {
-          if (settled) return; settled = true;
-          const won = Math.hypot(ox, oy) <= tol;
-          ox = 0; oy = 0; place();                            // teach: snap to true center
-          cross.classList.add("show");
-          obj.classList.add(won ? "center-good" : "center-fix");
-          if (won) ctx.win(); else ctx.lose();
-        }
-        const detach = drag2d(obj, {
-          onMove(dx, dy) {
-            if (settled) return;
-            obj.style.transform = "translate(-50%,-50%) translate(" + (ox + dx) + "px," + (oy + dy) + "px)";
-          },
-          onEnd(dx, dy) { if (settled) return; ox += dx; oy += dy; finish(); }
-        });
-        const limX = rect.width / 2 - size / 2, limY = rect.height / 2 - size / 2;
-        const startX = ox, startY = oy;
-        ctx.controls({
-          cancel() { if (settled) return; ox = startX; oy = startY; place(); },
-          nudge(dx, dy) {
-            if (settled) return; touched = true;
-            ox = clamp(ox + dx, -limX, limX); oy = clamp(oy + dy, -limY, limY);
+        const limX = rect.width / 2 - S / 2, limY = rect.height / 2 - S / 2;
+        const hands = twoHands(ctx, {
+          nodes: [badge, mark],
+          move(i, dx, dy) {
+            if (i === 0) { ox = clamp(ox + dx, -limX, limX); oy = clamp(oy + dy, -limY, limY); }
+            else { mx = clamp(mx + dx, -L, L); my = clamp(my + dy, -L, L); }
             place();
           },
-          confirm: finish
+          reset() { ox = start[0]; oy = start[1]; mx = start[2]; my = start[3]; place(); },
+          finish() {
+            const won = Math.hypot(ox, oy) <= tol && Math.hypot(mx + cen[0], my + cen[1]) <= tolIn;
+            ox = 0; oy = 0; mx = -cen[0]; my = -cen[1];        // teach: snap both to true center
+            badge.classList.add(won ? "center-good" : "center-fix");
+            mark.classList.add("center-fix");
+            place();
+            cross.classList.add("show");
+            if (won) ctx.win(); else ctx.lose();
+          }
         });
         return {
-          destroy() { detach(); obj.remove(); hint.remove(); cross.remove(); },
-          timeUp() { if (touched) finish(); }
+          destroy() { hands.destroy(); badge.remove(); mark.remove(); hint.remove(); cross.remove(); },
+          timeUp() { hands.timeUp(); }
         };
       }
     },
@@ -564,6 +620,7 @@
   MICROGAMES.halve = {
     id: "halve",
     command: "HALVE!",
+    time: 1.5,
     create(stage, ctx) {
       const d = ctx.difficulty;
       const names = d < 2 ? ["rect", "circle", "triangle", "trapezoid"] : Object.keys(HALVE_SHAPES);
@@ -756,6 +813,7 @@
   MICROGAMES.straighten = {
     id: "straighten",
     command: "STRAIGHTEN!",
+    time: 1.5,
     create(stage, ctx) {
       const d = ctx.difficulty;
       const form = pick(ctx.rng, [[200, 130], [130, 180], [240, 90], [160, 160]]);
@@ -833,6 +891,54 @@
           wrap.removeEventListener("pointercancel", up);
         }
       };
+    }
+  };
+
+  // ---------- LEAD! — even out the leading, one loose line per hand ----------
+  // Five lines of type. Three hold still and set the rhythm; two have slipped up
+  // or down. Put each back so every gap matches. No baseline grid is shown; type
+  // size, leading and face change every round. Texts live in data/content.js.
+  MICROGAMES.lead = {
+    id: "lead",
+    command: "LEAD!",
+    time: 1.5,
+    create(stage, ctx) {
+      const d = ctx.difficulty;
+      const texts = (ctx.content && ctx.content.texts) ||
+        [["White space", "is not empty.", "It is the pause", "that lets the", "words breathe."]];
+      const lines = pick(ctx.rng, texts);
+      const fs = pick(ctx.rng, [22, 26, 30]);
+      const lh = Math.round(fs * rand(ctx.rng, 1.25, 1.6));
+      const tol = Math.max(2, 5 - (d - 1) * 0.75);
+      const lim = lh * 0.9;
+
+      const wrap = el("div", "lead-wrap");
+      const block = el("div", "lead-block" + (ctx.rng() < 0.5 ? " lead-serif" : ""));
+      block.style.fontSize = fs + "px"; block.style.lineHeight = lh + "px";
+      const loose = [];
+      lines.forEach((t, i) => {
+        const row = el("div", "lead-line", t);
+        if (i === 1 || i === 3) { row.classList.add("lead-loose"); loose.push(row); }
+        block.appendChild(row);
+      });
+      wrap.appendChild(block);
+      wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both marked lines until every gap matches", "marked line", "set")));
+      stage.appendChild(wrap);
+
+      const offs = loose.map(() => sign(ctx.rng) * lh * rand(ctx.rng, 0.28, 0.45));
+      const start = offs.slice();
+      const show = (i) => { loose[i].style.transform = "translateY(" + offs[i] + "px)"; };
+      show(0); show(1);
+      return twoHands(ctx, {
+        nodes: loose,
+        move(i, dx, dy) { offs[i] = clamp(offs[i] + dy, -lim, lim); show(i); },
+        reset() { offs[0] = start[0]; offs[1] = start[1]; show(0); show(1); },
+        finish() {
+          const ok = offs.map(o => Math.abs(o) <= tol);
+          loose.forEach((n, i) => { n.style.transform = "translateY(0px)"; n.classList.add(ok[i] ? "lead-good" : "lead-fix"); });
+          if (ok[0] && ok[1]) ctx.win(); else ctx.lose();
+        }
+      });
     }
   };
 
