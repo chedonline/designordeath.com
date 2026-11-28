@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controller check — Design or Death</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #0c0c0d; color: #f2f2f0;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p { color: #8a8a8f; margin: 0 0 18px; max-width: 60ch; }
+    a { color: #f2f2f0; }
+    .dev { border: 1px solid #26262a; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; background: #151517; }
+    .dev.use { border-color: #4cc38a; }
+    .name { font-weight: 700; word-break: break-word; }
+    .tag { display: inline-block; margin: 6px 8px 8px 0; padding: 1px 8px; border-radius: 999px;
+      border: 1px solid #26262a; font-size: 12px; color: #8a8a8f; }
+    .tag.ok { color: #4cc38a; border-color: #4cc38a; }
+    .tag.warn { color: #e5484d; border-color: #e5484d; }
+    .row { font-variant-numeric: tabular-nums; font-size: 13px; color: #8a8a8f; }
+    .row b { color: #f2f2f0; font-weight: 600; }
+    #none { font-size: 17px; color: #f2f2f0; }
+  </style>
+</head>
+<body>
+  <h1>Controller check</h1>
+  <p>Press any button on your controller. This page lists every device the browser sees, what it is reading
+    from each one, and which one the game would play with (green border). <a href="./">Back to the game</a></p>
+  <div id="none">No controller seen yet. Press a button on it.</div>
+  <div id="list"></div>
+  <p id="env" style="margin-top:18px"></p>
+
+  <script src="js/input.js"></script>
+  <script>
+    (function () {
+      var list = document.getElementById("list"), none = document.getElementById("none");
+      document.getElementById("env").textContent =
+        (window.isSecureContext ? "Secure page (https or localhost): controllers allowed." :
+          "NOT a secure page (plain http): some browsers hide controllers here. Use https://designordeath.com/pad.html") +
+        (navigator.getGamepads ? "" : "  This browser has no controller support at all.");
+      function tick() {
+        var pads = Input.pads(), use = Input.pad();
+        none.style.display = pads.length ? "none" : "block";
+        var html = "";
+        pads.forEach(function (p) {
+          var down = [], axes = [];
+          for (var i = 0; i < p.buttons.length; i++) if (p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.1))
+            down.push(i + (p.buttons[i].pressed ? "" : " (" + p.buttons[i].value.toFixed(2) + ")"));
+          for (var k = 0; k < p.axes.length; k++) axes.push(k + ": " + (p.axes[k] >= 0 ? "+" : "") + p.axes[k].toFixed(2));
+          var std = p.mapping === "standard", mine = use && use.index === p.index;
+          html += '<div class="dev' + (mine ? " use" : "") + '">' +
+            '<div class="name">' + p.id.replace(/</g, "&lt;") + "</div>" +
+            '<span class="tag ' + (std ? "ok" : "warn") + '">' + (std ? "standard layout: both sticks + triggers" : "non-standard layout: left stick only") + "</span>" +
+            '<span class="tag">slot ' + p.index + "</span>" +
+            (mine ? '<span class="tag ok">the game uses this one</span>' : "") +
+            '<div class="row">buttons held: <b>' + (down.length ? down.join(", ") : "none") + "</b></div>" +
+            '<div class="row">axes: <b>' + axes.join(" &nbsp; ") + "</b></div>" +
+            (std ? '<div class="row">expect: A = 0, B = 1, right trigger = 7, left stick = axes 0/1, right stick = axes 2/3</div>' : "") +
+            "</div>";
+        });
+        if (list.innerHTML !== html) list.innerHTML = html;
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

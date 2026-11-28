@@ -43,11 +43,51 @@
     bind(h) { this.handler = h || null; document.body.dataset.bound = (h && h.confirm) ? "1" : "0"; },
     clear() { this.handler = null; document.body.dataset.bound = "0"; },
 
+    // Every connected device the browser calls a gamepad. That list often holds
+    // things that are NOT the controller in your hands (a headset dongle, a
+    // wheel, a virtual device), and they can sit in front of the real one.
+    pads() {
+      if (!navigator.getGamepads) return [];
+      const raw = navigator.getGamepads(), out = [];
+      for (let i = 0; i < raw.length; i++) if (raw[i] && raw[i].connected !== false) out.push(raw[i]);
+      return out;
+    },
+    _rest: {},                 // per device: how it looked when first seen (its resting state)
+    _use: -1,                  // index of the device being played
+    // Is this device being touched? Judged against its resting state, so a
+    // throttle parked at -1 or a button that reads "held" forever doesn't count.
+    _moved(p) {
+      let r = this._rest[p.index];
+      if (!r || r.id !== p.id) {
+        r = this._rest[p.index] = {
+          id: p.id,
+          axes: Array.prototype.slice.call(p.axes),
+          down: Array.prototype.map.call(p.buttons, (b) => !!(b && b.pressed))
+        };
+        return false;
+      }
+      for (let i = 0; i < p.buttons.length; i++) if (!!(p.buttons[i] && p.buttons[i].pressed) !== !!r.down[i]) return true;
+      for (let i = 0; i < p.axes.length; i++) if (Math.abs(p.axes[i] - (r.axes[i] || 0)) > 0.5) return true;
+      return false;
+    },
+    // The pad in play: whichever one was touched last (a standard-layout pad
+    // wins a tie, and is the default before anything has been touched).
     pad() {
-      if (!navigator.getGamepads) return null;
-      const pads = navigator.getGamepads();
-      for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected !== false) return pads[i];
-      return null;
+      const list = this.pads();
+      if (!list.length) { this._use = -1; return null; }
+      let cur = null, live = null;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i], moved = this._moved(p);
+        if (p.index === this._use) { cur = p; if (moved) return p; }
+        if (moved && (!live || (p.mapping === "standard" && live.mapping !== "standard"))) live = p;
+      }
+      if (live) cur = live;
+      if (!cur) {
+        cur = list[0];
+        for (let i = 0; i < list.length; i++) if (list[i].mapping === "standard") { cur = list[i]; break; }
+      }
+      this._use = cur.index;
+      return cur;
     },
 
     setMode(m) {
@@ -113,7 +153,11 @@
         const on = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
         dx = (on(15) ? 1 : 0) - (on(14) ? 1 : 0);
         dy = (on(13) ? 1 : 0) - (on(12) ? 1 : 0);
-        a = on(0); b = on(1); start = on(9);
+        // On a standard pad A is button 0 and B is button 1. Other pads number
+        // their face buttons however they like, so any of the four confirms.
+        if (this.twin) { a = on(0); b = on(1); }
+        else a = on(0) || on(1) || on(2) || on(3);
+        start = on(9);
         if (sx || sy || dx || dy || a || b || start) this.setMode("pad");
       }
       // ---- fold in the keyboard ----
