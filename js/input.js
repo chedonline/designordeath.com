@@ -39,8 +39,9 @@
     _nav: { key: "", next: 0 },
     _last: 0,
 
-    bind(h) { this.handler = h || null; },
-    clear() { this.handler = null; },
+    // body[data-bound] tells the page a game is waiting for a lock-in (shows the button)
+    bind(h) { this.handler = h || null; document.body.dataset.bound = (h && h.confirm) ? "1" : "0"; },
+    clear() { this.handler = null; document.body.dataset.bound = "0"; },
 
     pad() {
       if (!navigator.getGamepads) return null;
@@ -55,9 +56,10 @@
       document.body.dataset.input = m;
     },
 
-    confirm() {
+    // all = true from the on-screen Lock in button (a pointer has placed everything already)
+    confirm(all) {
       const h = this.handler;
-      if (h) { if (h.confirm) h.confirm(); }
+      if (h) { if (h.confirm) h.confirm(all === true); }
       else if (this.menu && this.menu.confirm) this.menu.confirm();
     },
     // B / Esc: in a game it takes your move back; on a menu it goes back.

@@ -55,7 +55,9 @@
 
   // ---------- tuning ----------
   const START_LIVES = 3;
-  const BASE_MS = 4000, STEP_MS = 150, FLOOR_MS = 1200; // countdown per round
+  // Cozy, not frantic (Charles, 2026-11-28): the clock is a long backstop, not the
+  // game. You take your time, and you LOCK IN when you are sure.
+  const BASE_MS = 30000, STEP_MS = 0, FLOOR_MS = 30000;  // countdown per round
   const INTRO_MS = 700;                                  // command flash
   const RESOLVE_MS = 560;                                // juice / teach hold
   const SPEED_MAX = 50, COMBO_BONUS = 10, BASE_POINTS = 100;
@@ -112,8 +114,7 @@
         lose: () => this.onResult(false)
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
-      // a game may ask for more clock (two-handed games set  time: 1.5)
-      this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS) * (this.current.game.time || 1);
+      this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
       this.startTimer(this._duration);
     },
 

@@ -199,7 +199,23 @@ body {
 .pad-only { display: none; color: var(--muted); font-size: 12.5px; letter-spacing: 0.02em; }
 body[data-pad="1"] .pad-only { display: block; }
 .mg-focus { outline: 2px solid var(--ink); outline-offset: 3px; }
-.mg-idle { opacity: 0.4; }   /* one stick / keyboard: the piece you are not holding yet */
+.mg-idle { opacity: 0.4; }
+/* Lock in: the one commit button for touch / mouse play (pads use RT or A, keys Enter) */
+.lock { align-self: center; margin: 0 auto 16px; visibility: hidden; }
+body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
+
+/* ---------- MIX! (two lights, one per hand) ---------- */
+.mix-wrap { text-align: center; user-select: none; }
+.mix-row { display: flex; justify-content: center; align-items: center; gap: 22px; }
+.mix-bar { position: relative; flex: none; width: 46px; height: 200px; border-radius: 10px; overflow: hidden;
+  background: var(--panel); box-shadow: 0 0 0 1px var(--line); cursor: ns-resize; touch-action: none; }
+.mix-fill { position: absolute; left: 0; right: 0; bottom: 0; min-height: 4px; }
+.mix-mark { position: absolute; left: 0; right: 0; height: 0; margin-bottom: -1px;
+  border-top: 2px dashed var(--ink); opacity: 0; pointer-events: none; }
+.mix-mark.show { opacity: 0.9; }
+.mix-chips { flex: none; width: 124px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.mix-chip { height: 86px; }
+.mix-good .mix-chips { box-shadow: 0 0 0 2px var(--good); }   /* one stick / keyboard: the piece you are not holding yet */
 
 /* ---------- LEAD! (even leading, one loose line per hand) ---------- */
 .lead-wrap { text-align: center; user-select: none; }
@@ -232,9 +248,6 @@ body[data-pad="1"] .pad-only { display: block; }
 .halve-shape { fill: var(--ink); }
 .halve-blade { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
 .halve-hand { fill: var(--bg); stroke: var(--accent); stroke-width: 2.5; }
-.halve-cut { display: none; margin: 14px auto 0; padding: 10px 26px; font: inherit; font-weight: 700;
-  letter-spacing: .12em; color: var(--bg); background: var(--ink); border: 0; border-radius: 999px; cursor: pointer; }
-body[data-input="pointer"] .halve-cut { display: block; }
 .halve-piece { fill: var(--ink); transition: transform .22s ease, fill .2s ease; }
 .halve-good .halve-piece { fill: var(--good); }
 .halve-true { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
@@ -331,6 +344,18 @@ body[data-input="pointer"] .halve-cut { display: block; }
   border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.5);
   pointer-events: none; z-index: 2;
 }
+.color-row { display: flex; justify-content: center; align-items: center; gap: 18px; }
+.color-row .color-wheel { margin: 0; flex: none; }
+.color-shade { position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: 0; pointer-events: none; }
+.color-picker-2 { width: 20px; height: 20px; }
+.color-val { position: relative; flex: none; width: 22px; height: 240px; border-radius: 11px;
+  background: linear-gradient(#fff, #4d4d4d); box-shadow: 0 0 0 1px var(--line);
+  touch-action: none; cursor: ns-resize; }
+.color-val-knob { position: absolute; left: 50%; width: 32px; height: 8px; margin: -4px 0 0 -16px;
+  border-radius: 4px; background: var(--ink); box-shadow: 0 0 0 1.5px rgba(0,0,0,.6); pointer-events: none; }
+.color-val-mark { position: absolute; left: -7px; right: -7px; height: 0; margin-top: -1px;
+  border-top: 2px dashed var(--ink); opacity: 0; pointer-events: none; }
+.color-val-mark.show { opacity: 0.9; }
 .color-picker.color-good { border-color: var(--good); }
 .color-picker.color-bad { border-color: var(--accent); }
 .color-marker {

@@ -20,7 +20,7 @@
   // button, B (or Esc) goes home from the game-over screen.
   Input.menu = {
     confirm() {
-      const b = document.querySelector(".screen:not(.hidden) .btn-primary");
+      const b = document.querySelector(".screen:not(.hidden) .home-inner .btn-primary");
       if (b) b.click();
     },
     back() {
@@ -29,5 +29,7 @@
     }
   };
   Input.init();
+  // Touch / mouse: the one Lock in button commits whatever game is on screen.
+  document.getElementById("btn-lock").addEventListener("click", () => { if (Input.handler) Input.confirm(true); });
   document.getElementById("home-best").textContent = Engine.best;
 })();

@@ -82,13 +82,12 @@
   // Two loose pieces, two hands. With a two-stick pad the left stick carries
   // piece 0 and the right stick piece 1, and RT / Ⓐ sets both. With one stick or
   // the keyboard you place one, confirm, place the other, confirm. With a
-  // pointer you drag each piece; it settles once both have been dropped.
+  // pointer you drag each piece as often as you like, then press Lock in.
   //   o.nodes [a, b] · o.move(i, dx, dy) px · o.reset() · o.finish()
   function twoHands(ctx, o) {
     const both = ctx.twin && ctx.input === "pad";
     const seq = !both && ctx.input !== "pointer";
     let active = 0, touched = false, done = false;
-    const dropped = [false, false];
     const focus = (i) => o.nodes.forEach((n, k) => n.classList.toggle("mg-idle", i >= 0 && k !== i));
     if (seq) focus(0);
     const end = () => { if (done) return; done = true; focus(-1); o.finish(); };
@@ -97,11 +96,7 @@
       let lx = 0, ly = 0;
       return drag2d(n, {
         onMove(dx, dy) { mv(i, dx - lx, dy - ly); lx = dx; ly = dy; },
-        onEnd(dx, dy) {
-          mv(i, dx - lx, dy - ly); lx = ly = 0;
-          dropped[i] = true;
-          if (dropped[0] && dropped[1]) end();
-        }
+        onEnd(dx, dy) { mv(i, dx - lx, dy - ly); lx = ly = 0; }
       });
     });
     ctx.controls({
@@ -113,9 +108,10 @@
       },
       nudge2(dx, dy) { mv(1, dx, dy); },
       cancel() { if (done) return; active = 0; if (seq) focus(0); o.reset(); },
-      confirm() {
+      // all = the Lock in button: everything is already placed
+      confirm(all) {
         if (done) return;
-        if (both || active === 1) end(); else { active = 1; focus(1); }
+        if (both || all || active === 1) end(); else { active = 1; focus(1); }
       }
     });
     return { destroy() { detach.forEach(f => f()); }, timeUp() { if (touched) end(); } };
@@ -160,7 +156,6 @@
     kern: {
       id: "kern",
       command: "KERN!",
-      time: 1.5,
       create(stage, ctx) {
         const c = ctx.content || {};
         let src = (c.phrases && c.phrases.length) ? pick(ctx.rng, c.phrases) : null;
@@ -191,7 +186,7 @@
         }
         block.appendChild(row);
         wrap.appendChild(block);
-        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both loose letters back into place", "letter", "set")));
+        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both loose letters back into place, then lock in", "letter", "set")));
         stage.appendChild(wrap);
 
         const offs = targets.map(() => [
@@ -222,7 +217,6 @@
     align: {
       id: "align",
       command: "ALIGN!",
-      time: 1.5,
       create(stage, ctx) {
         const horiz = ctx.rng() < 0.6;                        // horizontal vs vertical alignment
         const edge = horiz ? pick(ctx.rng, ["flex-start", "flex-end", "center"])
@@ -249,7 +243,7 @@
           stack.appendChild(bar);
         }
         wrap.appendChild(stack);
-        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both red ones into line with the rest", "red one", "set")));
+        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both red ones into line with the rest, then lock in", "red one", "set")));
         stage.appendChild(wrap);
 
         const show = (i) => { strays[i].style.transform = horiz ? "translateX(" + offs[i] + "px)" : "translateY(" + offs[i] + "px)"; };
@@ -276,7 +270,6 @@
     center: {
       id: "center",
       command: "CENTER!",
-      time: 1.5,
       create(stage, ctx) {
         const arena = stage.parentElement || stage;           // the visible play field
         const d = ctx.difficulty;
@@ -322,7 +315,7 @@
         arena.appendChild(mark);
 
         const hint = el("div", "mg-hint center-hint", how(ctx,
-          "drag the badge dead-center, then the arrow dead-center in it",
+          "center the badge, center the arrow in it, then lock in",
           ctx.twin ? "left stick: the badge · right stick: the arrow · RT or Ⓐ to set"
                    : "stick moves the badge · Ⓐ for the arrow · Ⓐ to set",
           "arrows move the badge · Enter for the arrow · Enter to set"));
@@ -378,7 +371,7 @@
 
         const wrap = el("div", "pick-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
-          "tap the one you can actually read",
+          "tap the one you can actually read, then lock in",
           "move to the one you can actually read · Ⓐ",
           "arrows to the one you can actually read · Enter")));
         const row = el("div", "pick-row");
@@ -399,7 +392,7 @@
           const chip = el("button", "pick-chip", "Aa");
           chip.tabIndex = -1;
           chip.style.background = "hsl(" + c.h + "," + c.s + "%," + c.l + "%)";
-          chip.addEventListener("pointerdown", (e) => { e.preventDefault(); choose(i); });
+          chip.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) setFocus(i); });
           row.appendChild(chip);
         });
         wrap.appendChild(row);
@@ -432,7 +425,7 @@
 
         const wrap = el("div", "odd-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
-          "tap the tile that's different",
+          "tap the tile that's different, then lock in",
           "move to the tile that's different · Ⓐ",
           "arrows to the tile that's different · Enter")));
         const grid = el("div", "odd-grid");
@@ -455,7 +448,7 @@
           const t = el("button", "odd-tile");
           t.tabIndex = -1;
           t.style.background = "hsl(" + (i === oddIdx ? oddH : baseH) + "," + s + "%," + l + "%)";
-          t.addEventListener("pointerdown", (e) => { e.preventDefault(); choose(i); });
+          t.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) setFocus(i); });
           grid.appendChild(t);
         }
         wrap.appendChild(grid);
@@ -478,135 +471,293 @@
 
   };
 
-  // ---------- COLOR wheel (theory) — MATCH! / COMPLEMENT! / TRIAD! ----------
-  // One hue+saturation wheel; the mode changes what you're tapping for. The
-  // correct spot is never marked — you reason it from color theory.
+  // ---------- COLOR wheel (theory) — COMPLEMENT! / TRIAD! ----------
+  // One hue+saturation wheel; the mode changes what you're looking for. The
+  // correct spot is never marked — you reason it from color theory. Two-handed:
+  //   COMPLEMENT!  left stick = hue + saturation, right stick = brightness
+  //   TRIAD!       one picker per stick; find BOTH partners
+  // (Pointer: drag on the wheel, brightness is the slider beside it; in TRIAD!
+  //  the first touch places one picker, the next the other, then the nearest.
+  //  One stick or the keyboard: do one, confirm, do the other, confirm.)
   function colorGame(mode, command, hint) {
+    const duo = mode === "triad";
     return {
       id: "color-" + mode,
       command: command,
       create(stage, ctx) {
+        const d = ctx.difficulty;
+        const VMIN = 0.3;
         const targetH = rand(ctx.rng, 0, 360);
         const targetS = rand(ctx.rng, 0.5, 1);
-        let sols;
-        if (mode === "match") sols = [{ h: targetH, s: targetS }];
-        else if (mode === "complement") sols = [{ h: targetH + 180, s: targetS }];
-        else sols = [{ h: targetH + 120, s: targetS }, { h: targetH - 120, s: targetS }];
-        const hTol = Math.max(10, 26 - (ctx.difficulty - 1) * 4);
-        const sTol = Math.max(0.12, 0.3 - (ctx.difficulty - 1) * 0.035);
+        const targetV = duo ? 1 : rand(ctx.rng, 0.45, 1);
+        const sols = duo
+          ? [{ h: targetH + 120, s: targetS }, { h: targetH - 120, s: targetS }]
+          : [{ h: targetH + 180, s: targetS }];
+        const hTol = Math.max(10, 26 - (d - 1) * 4);
+        const sTol = Math.max(0.12, 0.3 - (d - 1) * 0.035);
+        const vTol = Math.max(0.1, 0.2 - (d - 1) * 0.025);
+        const both = ctx.twin && ctx.input === "pad";          // two sticks in hand
 
         const wrap = el("div", "color-wrap");
-        wrap.appendChild(el("div", "mg-hint mg-hint-top", hint + how(ctx,
-          "", " · point the stick, Ⓐ to lock", " · arrows move, Enter to lock")));
+        wrap.appendChild(el("div", "mg-hint mg-hint-top", hint + (duo
+          ? how(ctx, " · place both, then lock in",
+              ctx.twin ? " · one stick each · RT or Ⓐ to lock" : " · place one, Ⓐ, place the other, Ⓐ",
+              " · arrows, Enter, then the other, Enter")
+          : how(ctx, " · same brightness too · then lock in",
+              ctx.twin ? " · left stick: color · right stick: brightness · RT or Ⓐ" : " · stick, Ⓐ, then brightness, Ⓐ",
+              " · arrows, Enter, then brightness, Enter"))));
         const swatch = el("div", "color-target");
-        swatch.style.background = hsvRgb(targetH, targetS, 1);
+        swatch.style.background = hsvRgb(targetH, targetS, targetV);
         wrap.appendChild(swatch);
 
+        const row = el("div", "color-row");
         const wheel = el("div", "color-wheel");
         // conic hue built from analytic HSV so the visual matches the math
         const stops = [];
         for (let h = 0; h <= 360; h += 30) stops.push(hsvRgb(h, 1, 1) + " " + h + "deg");
         wheel.style.background = "conic-gradient(from 90deg at 50% 50%, " + stops.join(",") + ")";
         wheel.appendChild(el("div", "color-sat"));            // radial white = desaturation
-        const picker = el("div", "color-picker");
-        wheel.appendChild(picker);
-        const marker = el("div", "color-marker");             // teach-on-miss: true answer
-        wheel.appendChild(marker);
-        wrap.appendChild(wheel);
+        const shade = el("div", "color-shade");               // black veil = brightness (HSV value)
+        wheel.appendChild(shade);
+        const pickers = sols.map((_, i) => {
+          const p = el("div", "color-picker" + (i ? " color-picker-2" : ""));
+          wheel.appendChild(p);
+          return p;
+        });
+        const markers = sols.map(() => {                      // teach-on-miss: true answers
+          const m = el("div", "color-marker");
+          wheel.appendChild(m);
+          return m;
+        });
+        row.appendChild(wheel);
+        let slider = null, knob = null, vMark = null;
+        if (!duo) {
+          slider = el("div", "color-val");
+          knob = el("div", "color-val-knob");
+          vMark = el("div", "color-val-mark");
+          slider.appendChild(vMark); slider.appendChild(knob);
+          row.appendChild(slider);
+        }
+        wrap.appendChild(row);
         stage.appendChild(wrap);
 
         const R = wheel.clientWidth / 2 || 120;
         const toXY = (h, s) => ({ x: Math.cos(h * DEG) * s * R, y: Math.sin(h * DEG) * s * R });
-        const setPicker = (h, s) => {
-          const p = toXY(h, s);
-          picker.style.transform = "translate(-50%,-50%) translate(" + p.x + "px," + p.y + "px)";
-          picker.style.background = hsvRgb(h, s, 1);
+        const fromXY = (x, y) => {
+          const dist = Math.hypot(x, y);
+          return { h: ((Math.atan2(y, x) / DEG) + 360) % 360, s: Math.min(1, dist / R) };
         };
-        setPicker(0, 0);
-        // test/teach hook: pixel offset of the (first) correct answer
-        const solXY = toXY(sols[0].h, sols[0].s);
-        wheel.dataset.sol = Math.round(solXY.x) + "," + Math.round(solXY.y);
+        const vPos = (val) => ((1 - val) / (1 - VMIN) * 100) + "%";
+        // brightness always starts clearly wrong, so the second hand has a job
+        const vStart = duo ? 1 : (targetV > 0.72 ? 0.45 : 1);
+        const cur = sols.map(() => ({ h: 0, s: 0 }));
+        const placed = sols.map(() => false);
+        let v = vStart, active = 0, settled = false, touched = false;
+        const draw = () => {
+          cur.forEach((c, i) => {
+            const p = toXY(c.h, c.s);
+            pickers[i].style.transform = "translate(-50%,-50%) translate(" + p.x + "px," + p.y + "px)";
+            pickers[i].style.background = hsvRgb(c.h, c.s, v);
+          });
+          shade.style.opacity = String(1 - v);
+          if (knob) knob.style.top = vPos(v);
+          wheel.dataset.v = v.toFixed(3);                      // test hook
+        };
+        draw();
+        // test/teach hooks: pixel offset of each correct answer, and the right brightness
+        const sx = sols.map(so => toXY(so.h, so.s));
+        wheel.dataset.sol = Math.round(sx[0].x) + "," + Math.round(sx[0].y);
+        if (duo) wheel.dataset.sol2 = Math.round(sx[1].x) + "," + Math.round(sx[1].y);
+        wheel.dataset.solv = targetV.toFixed(3);
 
-        let cur = { h: 0, s: 0 }, settled = false;
+        const hit = (c, so) => hueDiff(c.h, so.h) <= hTol && Math.abs(c.s - so.s) <= sTol;
+        function finish() {
+          if (settled) return; settled = true;
+          const won = duo
+            ? (hit(cur[0], sols[0]) && hit(cur[1], sols[1])) || (hit(cur[0], sols[1]) && hit(cur[1], sols[0]))
+            : hit(cur[0], sols[0]) && Math.abs(v - targetV) <= vTol;
+          markers.forEach((m, i) => {                          // reveal the true answers
+            m.style.transform = "translate(-50%,-50%) translate(" + sx[i].x + "px," + sx[i].y + "px)";
+            m.classList.add("show");
+          });
+          if (vMark) { vMark.style.top = vPos(targetV); vMark.classList.add("show"); }
+          pickers.forEach(p => p.classList.add(won ? "color-good" : "color-bad"));
+          if (won) ctx.win(); else ctx.lose();
+        }
+        const setV = (dv) => { if (settled || !dv) return; touched = true; v = clamp(v + dv, VMIN, 1); draw(); };
+
+        // pointer on the wheel: carries a picker. Nothing settles until you lock in.
+        let grab = 0;
         function locate(e) {
           const r = wheel.getBoundingClientRect();
           let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
           const dist = Math.hypot(dx, dy);
           if (dist > R) { dx = dx * R / dist; dy = dy * R / dist; }
-          return { h: ((Math.atan2(dy, dx) / DEG) + 360) % 360, s: Math.min(1, dist / R) };
+          return { x: dx, y: dy };
         }
-        function down(e) { if (settled) return; try { wheel.setPointerCapture(e.pointerId); } catch (_) {}
-          e.preventDefault(); cur = locate(e); setPicker(cur.h, cur.s); }
-        function move(e) { if (settled || e.buttons === 0) return; cur = locate(e); setPicker(cur.h, cur.s); }
-        function up(e) {
+        const put = (e) => { const p = locate(e); cur[grab] = fromXY(p.x, p.y); placed[grab] = true; touched = true; draw(); };
+        function down(e) {
           if (settled) return;
-          cur = locate(e); setPicker(cur.h, cur.s);
-          finish();
+          try { wheel.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+          grab = 0;
+          if (duo) {
+            if (!placed[0]) grab = 0;
+            else if (!placed[1]) grab = 1;
+            else {
+              const p = locate(e), a = toXY(cur[0].h, cur[0].s), b = toXY(cur[1].h, cur[1].s);
+              grab = Math.hypot(p.x - a.x, p.y - a.y) <= Math.hypot(p.x - b.x, p.y - b.y) ? 0 : 1;
+            }
+          }
+          put(e);
         }
-        function finish() {
-          if (settled) return; settled = true;
-          const won = sols.some(so => hueDiff(cur.h, so.h) <= hTol && Math.abs(cur.s - so.s) <= sTol);
-          const m = toXY(sols[0].h, sols[0].s);              // reveal the true answer
-          marker.style.transform = "translate(-50%,-50%) translate(" + m.x + "px," + m.y + "px)";
-          marker.classList.add("show");
-          picker.classList.add(won ? "color-good" : "color-bad");
-          if (won) ctx.win(); else ctx.lose();
-        }
+        function move(e) { if (settled || e.buttons === 0) return; put(e); }
         wheel.style.touchAction = "none";
         wheel.addEventListener("pointerdown", down);
         wheel.addEventListener("pointermove", move);
-        wheel.addEventListener("pointerup", up);
-        wheel.addEventListener("pointercancel", up);
+        // pointer on the slider: brightness
+        function slide(e) {
+          if (settled || (e.type === "pointermove" && e.buttons === 0)) return;
+          const r = slider.getBoundingClientRect();
+          if (e.type === "pointerdown") { try { slider.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); }
+          touched = true;
+          v = clamp(1 - (e.clientY - r.top) / r.height * (1 - VMIN), VMIN, 1);
+          draw();
+        }
+        if (slider) { slider.addEventListener("pointerdown", slide); slider.addEventListener("pointermove", slide); }
 
-        // Controller: the stick IS the wheel — direction = hue, tilt = saturation.
+        // Controller: a stick IS the wheel — direction = hue, tilt = saturation.
         // D-pad / arrows walk the picker a pixel at a time for the fine work.
-        let touched = false, prevMag = 0;
+        const prevMag = [0, 0];
+        const point = (which, i, x, y, on) => {
+          if (!on) { prevMag[which] = 0; return; }
+          const mag = Math.hypot(x, y);
+          const letGo = mag < prevMag[which] - 0.08;           // springing back: keep the spot
+          prevMag[which] = mag;
+          if (letGo) return;
+          touched = true; placed[i] = true;
+          cur[i] = { h: ((Math.atan2(y, x) / DEG) + 360) % 360, s: Math.min(1, mag) };
+          draw();
+        };
         ctx.controls({
           stick(x, y, on) {
             if (settled) return;
-            if (!on) { prevMag = 0; return; }
-            const mag = Math.hypot(x, y);
-            const letGo = mag < prevMag - 0.08;              // springing back: keep the spot
-            prevMag = mag;
-            if (letGo) return;
-            touched = true;
-            cur = { h: ((Math.atan2(y, x) / DEG) + 360) % 360, s: Math.min(1, mag) };
-            setPicker(cur.h, cur.s);
+            if (duo) point(0, both ? 0 : active, x, y, on);
+            else if (both || active === 0) point(0, 0, x, y, on);
           },
+          stick2(x, y, on) { if (!settled && duo) point(1, 1, x, y, on); },
           nudge(dx, dy, f) {
-            if (settled || (!f.kx && !f.ky)) return;
+            if (settled) return;
+            if (!duo && active === 1) { setV(-dy / 260); return; }   // one stick / keys: brightness turn
+            const kx = f ? f.kx : 0, ky = f ? f.ky : 0;
+            if (!kx && !ky) return;
             touched = true;
-            const p = toXY(cur.h, cur.s);
-            let x = p.x + f.kx, y = p.y + f.ky;
-            const d = Math.hypot(x, y);
-            if (d > R) { x = x * R / d; y = y * R / d; }
-            cur = { h: ((Math.atan2(y, x) / DEG) + 360) % 360, s: Math.min(1, Math.hypot(x, y) / R) };
-            setPicker(cur.h, cur.s);
+            const i = duo ? active : 0, p = toXY(cur[i].h, cur[i].s);
+            let x = p.x + kx, y = p.y + ky;
+            const dist = Math.hypot(x, y);
+            if (dist > R) { x = x * R / dist; y = y * R / dist; }
+            cur[i] = fromXY(x, y); placed[i] = true;
+            draw();
           },
-          confirm: finish
+          nudge2(dx, dy) { if (!duo) setV(-dy / 260); },         // right stick: up = brighter
+          cancel() {
+            if (settled) return;
+            cur.forEach((c, i) => { c.h = 0; c.s = 0; placed[i] = false; });
+            v = vStart; active = 0; draw();
+          },
+          // all = the Lock in button. Two sticks do everything at once; one stick / keys take turns
+          confirm(all) {
+            if (settled) return;
+            if (both || all || active === 1) finish(); else active = 1;
+          }
         });
         return { timeUp() { if (touched) finish(); }, destroy() {
           wheel.removeEventListener("pointerdown", down);
           wheel.removeEventListener("pointermove", move);
-          wheel.removeEventListener("pointerup", up);
-          wheel.removeEventListener("pointercancel", up);
         } };
       }
     };
   }
-  const cm = colorGame("match", "MATCH!", "find this exact color on the wheel");
   const cc = colorGame("complement", "COMPLEMENT!", "find this color's complement");
-  const ct = colorGame("triad", "TRIAD!", "find a triad partner of this color");
-  MICROGAMES[cm.id] = cm;
+  const ct = colorGame("triad", "TRIAD!", "find both triad partners of this color");
   MICROGAMES[cc.id] = cc;
   MICROGAMES[ct.id] = ct;
+
+  // ---------- MIX! — two lights, one per hand; make the colour ----------
+  // Two coloured lights and a target. The left hand raises or lowers one light,
+  // the right hand the other; they add like light does (red + green = yellow).
+  // Your mix sits right under the target, so the only tool is your eye. The
+  // lights and the recipe change every round.
+  MICROGAMES.mix = {
+    id: "mix",
+    command: "MIX!",
+    create(stage, ctx) {
+      const d = ctx.difficulty;
+      const H = 200;                                           // bar height, px
+      const rgbOf = (h) => hsvRgb(h, 1, 1).match(/\d+/g).map(Number);
+      let lights;
+      if (d < 2) {                                             // early rounds: two of red / green / blue
+        const i = Math.floor(ctx.rng() * 3);
+        lights = [rgbOf(i * 120), rgbOf(((i + 1 + Math.floor(ctx.rng() * 2)) % 3) * 120)];
+      } else {
+        const h = rand(ctx.rng, 0, 360);
+        lights = [rgbOf(h), rgbOf(h + rand(ctx.rng, 80, 180))];
+      }
+      const want = [rand(ctx.rng, 0.25, 1), rand(ctx.rng, 0.25, 1)];
+      if (Math.max(want[0], want[1]) < 0.6) want[ctx.rng() < 0.5 ? 0 : 1] = rand(ctx.rng, 0.7, 1);
+      const tol = Math.max(0.07, 0.15 - (d - 1) * 0.02);
+      const css = (c) => "rgb(" + c.join(",") + ")";
+      const mixOf = (lv) => css([0, 1, 2].map(k => Math.min(255, Math.round(lights[0][k] * lv[0] + lights[1][k] * lv[1]))));
+
+      const wrap = el("div", "mix-wrap");
+      wrap.appendChild(el("div", "mg-hint mg-hint-top", twoHint(ctx,
+        "slide both lights until the bottom matches the top, then lock in", "light", "lock")));
+      const row = el("div", "mix-row");
+      const chips = el("div", "mix-chips");
+      const target = el("div", "mix-chip"), mine = el("div", "mix-chip");
+      target.style.background = mixOf(want);
+      chips.appendChild(target); chips.appendChild(mine);
+      const bars = lights.map((c) => {
+        const bar = el("div", "mix-bar");
+        const fill = el("div", "mix-fill"); fill.style.background = css(c);
+        bar.appendChild(fill); bar.appendChild(el("div", "mix-mark"));
+        return bar;
+      });
+      row.appendChild(bars[0]); row.appendChild(chips); row.appendChild(bars[1]);
+      wrap.appendChild(row);
+      stage.appendChild(wrap);
+
+      const level = [0, 0];
+      const show = () => {
+        bars.forEach((b, i) => {
+          b.firstChild.style.height = (level[i] * 100) + "%";
+          b.dataset.level = level[i].toFixed(3); b.dataset.sol = want[i].toFixed(3);   // test hooks
+        });
+        mine.style.background = mixOf(level);
+      };
+      show();
+      return twoHands(ctx, {
+        nodes: bars,
+        move(i, dx, dy) { level[i] = clamp(level[i] - dy / H, 0, 1); show(); },
+        reset() { level[0] = 0; level[1] = 0; show(); },
+        finish() {
+          const ok = level.map((l, i) => Math.abs(l - want[i]) <= tol);
+          bars.forEach((b, i) => {
+            b.lastChild.style.bottom = (want[i] * 100) + "%";
+            b.lastChild.classList.add("show");
+          });
+          if (ok[0] && ok[1]) { wrap.classList.add("mix-good"); ctx.win(); } else ctx.lose();
+        }
+      });
+    }
+  };
 
   // ---------- HALVE! — one cut, two equal halves, judged by area ----------
   // No midline, no ruler. Two-handed: the blade has two ends, the left stick
   // carries one and the right stick the other, each in any direction, so you set
   // both where the cut falls and how it leans. Any line that splits the area
   // evenly wins. The shape and its rotation change every round.
-  // (Touch / mouse: drag an end, or the blade itself, then CUT. One stick or the
+  // (Touch / mouse: drag an end, or the blade itself, then Lock in. One stick or the
   // keyboard: slides the whole blade.)
   const HALVE_SHAPES = {
     rect: [[-90, -55], [90, -55], [90, 55], [-90, 55]],
@@ -620,7 +771,6 @@
   MICROGAMES.halve = {
     id: "halve",
     command: "HALVE!",
-    time: 1.5,
     create(stage, ctx) {
       const d = ctx.difficulty;
       const names = d < 2 ? ["rect", "circle", "triangle", "trapezoid"] : Object.keys(HALVE_SHAPES);
@@ -672,13 +822,10 @@
       svg.appendChild(shape); svg.appendChild(blade); svg.appendChild(handA); svg.appendChild(handB);
       wrap.appendChild(svg);
       const hint = el("div", "mg-hint", how(ctx,
-        "drag each end of the blade — two equal halves",
+        "drag each end of the blade — two equal halves — then lock in",
         ctx.twin ? "one stick per end · RT or Ⓐ to cut" : "stick moves the blade · Ⓐ to cut",
         "arrows move the blade · Enter to cut"));
       wrap.appendChild(hint);
-      const cutBtn = el("button", "halve-cut", "CUT");
-      cutBtn.type = "button";
-      wrap.appendChild(cutBtn);
       stage.appendChild(wrap);
 
       const unit = 300 / (svg.clientWidth || 300);            // svg units per CSS px
@@ -745,7 +892,7 @@
         if (won) wrap.classList.add("halve-good");
         else { const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, c, halfAt(c)); svg.appendChild(truth); }
         blade.style.opacity = "0";
-        handA.remove(); handB.remove(); cutBtn.remove();
+        handA.remove(); handB.remove();
         hint.textContent = pctA + " : " + (100 - pctA);
         if (won) ctx.win(); else ctx.lose();
       }
@@ -779,7 +926,6 @@
       svg.addEventListener("pointermove", move);
       svg.addEventListener("pointerup", up);
       svg.addEventListener("pointercancel", up);
-      cutBtn.addEventListener("click", finish);
 
       ctx.controls({
         // two sticks: left stick carries the left end, d-pad / arrows slide the whole blade
@@ -813,7 +959,6 @@
   MICROGAMES.straighten = {
     id: "straighten",
     command: "STRAIGHTEN!",
-    time: 1.5,
     create(stage, ctx) {
       const d = ctx.difficulty;
       const form = pick(ctx.rng, [[200, 130], [130, 180], [240, 90], [160, 160]]);
@@ -830,7 +975,7 @@
       frame.appendChild(el("div", "str-art" + (ctx.rng() < 0.5 ? " str-art-round" : "")));
       wrap.appendChild(frame);
       const hint = el("div", "mg-hint str-hint", how(ctx,
-        "drag one side up or down until it hangs level",
+        "drag either side until it hangs level, then lock in",
         ctx.twin ? "one stick per side · RT or Ⓐ to hang it" : "stick tilts it · Ⓐ to hang it",
         "up / down tilts it · Enter to hang it"));
       wrap.appendChild(hint);
@@ -868,9 +1013,10 @@
         if (settled || !side) return;
         const v = clamp(from + e.clientY - sy, -LIM, LIM);
         if (side === "l") yl = v; else yr = v;
+        touched = true;
         show();
       }
-      function up() { if (!side) return; side = ""; finish(); }
+      function up() { side = ""; }
       wrap.addEventListener("pointerdown", down);
       wrap.addEventListener("pointermove", move);
       wrap.addEventListener("pointerup", up);
@@ -901,7 +1047,6 @@
   MICROGAMES.lead = {
     id: "lead",
     command: "LEAD!",
-    time: 1.5,
     create(stage, ctx) {
       const d = ctx.difficulty;
       const texts = (ctx.content && ctx.content.texts) ||
@@ -922,7 +1067,7 @@
         block.appendChild(row);
       });
       wrap.appendChild(block);
-      wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both marked lines until every gap matches", "marked line", "set")));
+      wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both marked lines until every gap matches, then lock in", "marked line", "set")));
       stage.appendChild(wrap);
 
       const offs = loose.map(() => sign(ctx.rng) * lh * rand(ctx.rng, 0.28, 0.45));
