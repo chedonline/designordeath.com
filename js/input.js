@@ -8,7 +8,10 @@
                        f = { kx, ky } is the d-pad/arrow share on its own.
      stick(x, y, on)   the raw stick position (-1..1), every frame.
      step(dx, dy)      one discrete move (with key-repeat) for grids and menus.
-     confirm()         A / Enter / Space.
+     confirm()         A / right trigger / Enter / Space.
+     cancel()          B / Esc: take the move back (the game decides what that means).
+     nudge2(dx, dy)    the RIGHT stick, for two-handed games. A game without
+     stick2(x, y, on)  nudge2 gets the right stick as a fine-adjust (1/3 speed).
 
    With no game bound, confirm/back go to Input.menu (set in app.js).
    Pointer play is untouched: this only adds a second way in. */
@@ -30,7 +33,8 @@
     handler: null,             // the bound microgame's handlers
     menu: null,                // { confirm(), back() } for the home / over screens
     _keys: {}, _shift: false,
-    _btn: { a: false, b: false, start: false },
+    twin: false,               // a standard pad is connected: right stick + triggers are usable
+    _btn: { a: false, b: false, start: false, rt: false },
     _hold: 0, _holdDir: "",
     _nav: { key: "", next: 0 },
     _last: 0,
@@ -56,8 +60,11 @@
       if (h) { if (h.confirm) h.confirm(); }
       else if (this.menu && this.menu.confirm) this.menu.confirm();
     },
+    // B / Esc: in a game it takes your move back; on a menu it goes back.
     back() {
-      if (!this.handler && this.menu && this.menu.back) this.menu.back();
+      const h = this.handler;
+      if (h) { if (h.cancel) h.cancel(); }
+      else if (this.menu && this.menu.back) this.menu.back();
     },
 
     // Quiet haptics: a tick on a win, a thud on a miss, a long one when you die.
@@ -80,7 +87,21 @@
       // ---- read the pad ----
       const p = this.pad();
       let sx = 0, sy = 0, dx = 0, dy = 0, a = false, b = false, start = false;
+      let rx = 0, ry = 0, rt = false;
       document.body.dataset.pad = p ? "1" : "0";
+      // The right stick and triggers only sit in a known place on "standard"
+      // pads (Xbox, PlayStation, Switch Pro). Anything else plays left-stick-only.
+      this.twin = !!(p && p.mapping === "standard");
+      if (this.twin) {
+        const qx = p.axes[2] || 0, qy = p.axes[3] || 0, qm = Math.hypot(qx, qy);
+        if (qm > DEAD) {
+          const m = Math.min(1, (qm - DEAD) / (1 - DEAD));
+          rx = qx / qm * m; ry = qy / qm * m;
+        }
+        const tr = p.buttons[7];
+        rt = !!(tr && (tr.pressed || tr.value > 0.5));
+        if (rx || ry || rt) this.setMode("pad");
+      }
       if (p) {
         const rx = p.axes[0] || 0, ry = p.axes[1] || 0, mag = Math.hypot(rx, ry);
         if (mag > DEAD) {
@@ -102,8 +123,9 @@
       // ---- buttons (rising edge only) ----
       if (a && !this._btn.a) this.confirm();
       if (start && !this._btn.start) this.confirm();
+      if (rt && !this._btn.rt) this.confirm();           // right trigger locks in too
       if (b && !this._btn.b) this.back();
-      this._btn.a = a; this._btn.b = b; this._btn.start = start;
+      this._btn.a = a; this._btn.b = b; this._btn.start = start; this._btn.rt = rt;
 
       const h = this.handler;
 
@@ -126,9 +148,18 @@
 
       const sm = Math.hypot(sx, sy);
       const sv = sm * sm * STICK_SPEED * dt;
-      const ax = sm ? sx / sm * sv : 0, ay = sm ? sy / sm * sv : 0;
+      let ax = sm ? sx / sm * sv : 0, ay = sm ? sy / sm * sv : 0;
+
+      // right stick: its own signal in a two-handed game; everywhere else it is
+      // the same move at a third of the speed (a fine-adjust hand).
+      const rm = Math.hypot(rx, ry);
+      const rv = rm * rm * STICK_SPEED * dt;
+      const bx = rm ? rx / rm * rv : 0, by = rm ? ry / rm * rv : 0;
+      if (h && !h.nudge2) { ax += bx * 0.35; ay += by * 0.35; }
 
       if (h) {
+        if (h.stick2) h.stick2(rx, ry, rm > 0);
+        if (h.nudge2 && (bx || by)) h.nudge2(bx, by);
         if (h.stick) h.stick(sx, sy, sm > 0);
         if (h.nudge && (kx || ky || ax || ay)) h.nudge(kx + ax, ky + ay, { kx: kx, ky: ky });
       }

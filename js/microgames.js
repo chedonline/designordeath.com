@@ -139,6 +139,7 @@
         stage.appendChild(wrap);
 
         const target = letters[idx];
+        const start = offset;
         let settled = false, touched = false;
         function finish() {
           if (settled) return; settled = true;
@@ -157,6 +158,7 @@
             offset = clamp(offset + dx, -maxWrong * 2, maxWrong * 2);
             target.style.transform = "translateX(" + offset + "px)";
           },
+          cancel() { if (settled) return; offset = start; target.style.transform = "translateX(" + offset + "px)"; },
           confirm: finish
         });
         return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
@@ -202,6 +204,7 @@
           "arrow keys nudge the red one · Enter to set")));
         stage.appendChild(wrap);
 
+        const start = off;
         let settled = false, touched = false;
         const show = (v) => { stray.style.transform = horiz ? "translateX(" + v + "px)" : "translateY(" + v + "px)"; };
         function finish() {
@@ -221,6 +224,7 @@
             off = clamp(off + (horiz ? dx : dy), -maxWrong * 2, maxWrong * 2);
             show(off);
           },
+          cancel() { if (settled) return; off = start; show(off); },
           confirm: finish
         });
         return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
@@ -281,7 +285,9 @@
           onEnd(dx, dy) { if (settled) return; ox += dx; oy += dy; finish(); }
         });
         const limX = rect.width / 2 - size / 2, limY = rect.height / 2 - size / 2;
+        const startX = ox, startY = oy;
         ctx.controls({
+          cancel() { if (settled) return; ox = startX; oy = startY; place(); },
           nudge(dx, dy) {
             if (settled) return; touched = true;
             ox = clamp(ox + dx, -limX, limX); oy = clamp(oy + dy, -limY, limY);
@@ -599,6 +605,7 @@
       svg.dataset.n = nx.toFixed(4) + "," + ny.toFixed(4);
       draw(t);
 
+      const tStart = t;
       let settled = false, touched = false;
       function finish() {
         if (settled) return; settled = true;
@@ -636,9 +643,98 @@
           t = clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8);
           draw(t);
         },
+        cancel() { if (settled) return; t = tStart; draw(t); },
         confirm: finish
       });
       return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
+    }
+  };
+
+  // ---------- STRAIGHTEN! — hang it level, one hand per side ----------
+  // Two-handed: the left stick lifts or drops the left end of the frame, the
+  // right stick the right end. Only LEVEL is judged; there is no horizon line,
+  // so the eye does the work. Frame proportions and tilt change every round.
+  // (Touch / mouse: drag either side. One stick or the keyboard: tilts it.)
+  MICROGAMES.straighten = {
+    id: "straighten",
+    command: "STRAIGHTEN!",
+    create(stage, ctx) {
+      const d = ctx.difficulty;
+      const form = pick(ctx.rng, [[200, 130], [130, 180], [240, 90], [160, 160]]);
+      const W = form[0], H = form[1], LIM = 70;
+      const tol = Math.max(0.8, 2.4 - (d - 1) * 0.35);        // degrees off level
+      const tilt = sign(ctx.rng) * rand(ctx.rng, 5, 13) * DEG;
+      const base = rand(ctx.rng, -10, 10);
+      let yl = base - Math.tan(tilt) * W / 2, yr = base + Math.tan(tilt) * W / 2;
+      const startL = yl, startR = yr;
+
+      const wrap = el("div", "str-wrap");
+      const frame = el("div", "str-frame");
+      frame.style.width = W + "px"; frame.style.height = H + "px";
+      frame.appendChild(el("div", "str-art" + (ctx.rng() < 0.5 ? " str-art-round" : "")));
+      wrap.appendChild(frame);
+      const hint = el("div", "mg-hint str-hint", how(ctx,
+        "drag one side up or down until it hangs level",
+        ctx.twin ? "one stick per side · RT or Ⓐ to hang it" : "stick tilts it · Ⓐ to hang it",
+        "up / down tilts it · Enter to hang it"));
+      wrap.appendChild(hint);
+      stage.appendChild(wrap);
+
+      const angle = () => Math.atan2(yr - yl, W);
+      const show = () => {
+        frame.style.transform = "translate(-50%,-50%) translateY(" + ((yl + yr) / 2) + "px) rotate(" + angle() + "rad)";
+        wrap.dataset.yl = yl.toFixed(2); wrap.dataset.yr = yr.toFixed(2);   // test hook
+      };
+      show();
+
+      let settled = false, touched = false;
+      function finish() {
+        if (settled) return; settled = true;
+        const off = Math.abs(angle() / DEG);
+        const won = off <= tol;
+        frame.classList.add(won ? "str-good" : "str-fix");
+        yl = yr = (yl + yr) / 2; show();                       // teach: this is level
+        hint.textContent = off.toFixed(1) + "° off";
+        if (won) ctx.win(); else ctx.lose();
+      }
+
+      // pointer: grab whichever half you pressed, move that end
+      let side = "", sy = 0, from = 0;
+      function down(e) {
+        if (settled) return;
+        const r = wrap.getBoundingClientRect();
+        side = e.clientX < r.left + r.width / 2 ? "l" : "r";
+        sy = e.clientY; from = side === "l" ? yl : yr;
+        try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+        e.preventDefault();
+      }
+      function move(e) {
+        if (settled || !side) return;
+        const v = clamp(from + e.clientY - sy, -LIM, LIM);
+        if (side === "l") yl = v; else yr = v;
+        show();
+      }
+      function up() { if (!side) return; side = ""; finish(); }
+      wrap.addEventListener("pointerdown", down);
+      wrap.addEventListener("pointermove", move);
+      wrap.addEventListener("pointerup", up);
+      wrap.addEventListener("pointercancel", up);
+
+      ctx.controls({
+        nudge(dx, dy) { if (settled) return; touched = true; yl = clamp(yl + dy, -LIM, LIM); show(); },
+        nudge2(dx, dy) { if (settled) return; touched = true; yr = clamp(yr + dy, -LIM, LIM); show(); },
+        cancel() { if (settled) return; yl = startL; yr = startR; show(); },
+        confirm: finish
+      });
+      return {
+        timeUp() { if (touched) finish(); },
+        destroy() {
+          wrap.removeEventListener("pointerdown", down);
+          wrap.removeEventListener("pointermove", move);
+          wrap.removeEventListener("pointerup", up);
+          wrap.removeEventListener("pointercancel", up);
+        }
+      };
     }
   };
 

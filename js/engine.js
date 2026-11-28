@@ -106,6 +106,7 @@
         content: DOD_CONTENT[this.current.id] || {},
         onDrag: onDrag,
         input: Input.mode,                       // pointer | pad | keys (for hint wording)
+        twin: Input.twin,                        // a two-stick pad is plugged in
         controls: (h) => Input.bind(h),          // controller / keyboard handlers
         win: () => this.onResult(true),
         lose: () => this.onResult(false)
