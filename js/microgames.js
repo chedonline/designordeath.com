@@ -546,8 +546,12 @@
   MICROGAMES[ct.id] = ct;
 
   // ---------- HALVE! — one cut, two equal halves, judged by area ----------
-  // No midline, no ruler. The shape, its rotation and the blade's angle change
-  // every round, so "the middle" is never where it was last time.
+  // No midline, no ruler. Two-handed: the blade has two ends, the left stick
+  // carries one and the right stick the other, each in any direction, so you set
+  // both where the cut falls and how it leans. Any line that splits the area
+  // evenly wins. The shape and its rotation change every round.
+  // (Touch / mouse: drag an end, or the blade itself, then CUT. One stick or the
+  // keyboard: slides the whole blade.)
   const HALVE_SHAPES = {
     rect: [[-90, -55], [90, -55], [90, 55], [-90, 55]],
     circle: Array.from({ length: 48 }, (_, i) =>
@@ -566,87 +570,181 @@
       const rot = (d < 2 ? pick(ctx.rng, [0, 90, 180, 270]) : rand(ctx.rng, 0, 360)) * DEG;
       const cr = Math.cos(rot), sr = Math.sin(rot);
       const pts = HALVE_SHAPES[pick(ctx.rng, names)].map(p => [p[0] * cr - p[1] * sr, p[0] * sr + p[1] * cr]);
-      // the blade travels along its normal n; early rounds cut straight, later ones at any angle
-      const ang = (d < 2 ? pick(ctx.rng, [0, 90]) : rand(ctx.rng, 0, 180)) * DEG;
-      const nx = Math.cos(ang), ny = Math.sin(ang);
       const tol = Math.max(3, 8 - (d - 1) * 1.25);            // percentage points off 50/50
-
       const total = polyArea(pts);
-      const frac = (t) => polyArea(polyClip(pts, nx, ny, t, true)) / total;
-      let lo = Infinity, hi = -Infinity;
-      pts.forEach(p => { const v = p[0] * nx + p[1] * ny; lo = Math.min(lo, v); hi = Math.max(hi, v); });
-      let a = lo, b = hi;                                      // bisect for the true half
-      for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (frac(m) < 0.5) a = m; else b = m; }
-      const tHalf = (a + b) / 2;
-      let t = clamp(tHalf + sign(ctx.rng) * (hi - lo) * rand(ctx.rng, 0.26, 0.42), lo - 8, hi + 8);
+      const LIM = 140, MIN = 40;                               // ends stay on the board, and apart
+
+      // The cut is the whole line through the two ends: A (left hand), B (right hand).
+      let A, B;
+      const cutOf = (a, b) => {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+        return { nx: nx, ny: ny, t: a[0] * nx + a[1] * ny };
+      };
+      const frac = (c, t) => polyArea(polyClip(pts, c.nx, c.ny, t, true)) / total;
+      const span = (c) => {
+        let lo = Infinity, hi = -Infinity;
+        pts.forEach(p => { const v = p[0] * c.nx + p[1] * c.ny; lo = Math.min(lo, v); hi = Math.max(hi, v); });
+        return [lo, hi];
+      };
+      const halfAt = (c) => {                                  // bisect: the true half at this lean
+        const s = span(c);
+        let a = s[0], b = s[1];
+        for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (frac(c, m) < 0.5) a = m; else b = m; }
+        return (a + b) / 2;
+      };
+
+      // start: a leaning blade, clearly off the half. Early rounds lean less.
+      (function () {
+        const lean = (d < 2 ? rand(ctx.rng, -15, 15) : rand(ctx.rng, -55, 55)) * DEG;
+        const ux = Math.cos(lean), uy = Math.sin(lean);
+        const c = { nx: -uy, ny: ux }, s = span(c);
+        const t0 = clamp(halfAt(c) + sign(ctx.rng) * (s[1] - s[0]) * rand(ctx.rng, 0.26, 0.42), s[0] - 8, s[1] + 8);
+        const mx = c.nx * t0, my = c.ny * t0;
+        A = [clamp(mx - ux * 115, -LIM, LIM), clamp(my - uy * 115, -LIM, LIM)];
+        B = [clamp(mx + ux * 115, -LIM, LIM), clamp(my + uy * 115, -LIM, LIM)];
+      })();
+      const startA = A, startB = B;
 
       const wrap = el("div", "halve-wrap");
       const svg = svgEl("svg", { viewBox: "-150 -150 300 300", class: "halve-svg" });
       const shape = svgEl("polygon", { class: "halve-shape", points: ptsAttr(pts) });
       const blade = svgEl("line", { class: "halve-blade" });
-      svg.appendChild(shape); svg.appendChild(blade);
+      const handA = svgEl("circle", { class: "halve-hand", r: 9 });
+      const handB = svgEl("circle", { class: "halve-hand", r: 9 });
+      svg.appendChild(shape); svg.appendChild(blade); svg.appendChild(handA); svg.appendChild(handB);
       wrap.appendChild(svg);
       const hint = el("div", "mg-hint", how(ctx,
-        "drag the blade — cut it into two equal halves",
-        "stick moves the blade · Ⓐ to cut",
+        "drag each end of the blade — two equal halves",
+        ctx.twin ? "one stick per end · RT or Ⓐ to cut" : "stick moves the blade · Ⓐ to cut",
         "arrows move the blade · Enter to cut"));
       wrap.appendChild(hint);
+      const cutBtn = el("button", "halve-cut", "CUT");
+      cutBtn.type = "button";
+      wrap.appendChild(cutBtn);
       stage.appendChild(wrap);
 
       const unit = 300 / (svg.clientWidth || 300);            // svg units per CSS px
-      const lineAt = (node, v) => {
-        node.setAttribute("x1", v * nx + ny * 150); node.setAttribute("y1", v * ny - nx * 150);
-        node.setAttribute("x2", v * nx - ny * 150); node.setAttribute("y2", v * ny + nx * 150);
+      // draw the line  n·p = t  across the whole board
+      const lineAt = (node, c, t) => {
+        const px = c.nx * t, py = c.ny * t, dx = c.ny, dy = -c.nx;
+        let s0 = -1e9, s1 = 1e9;
+        [[px, dx], [py, dy]].forEach(v => {
+          if (Math.abs(v[1]) < 1e-6) return;
+          const a = (-150 - v[0]) / v[1], b = (150 - v[0]) / v[1];
+          s0 = Math.max(s0, Math.min(a, b)); s1 = Math.min(s1, Math.max(a, b));
+        });
+        if (s0 > s1) s0 = s1 = 0;
+        node.setAttribute("x1", px + dx * s0); node.setAttribute("y1", py + dy * s0);
+        node.setAttribute("x2", px + dx * s1); node.setAttribute("y2", py + dy * s1);
       };
-      const draw = (v) => {
-        lineAt(blade, v);
-        svg.dataset.err = ((tHalf - v) / unit).toFixed(2);     // test hook: px still to travel
+      const draw = () => {
+        const c = cutOf(A, B);
+        lineAt(blade, c, c.t);
+        handA.setAttribute("cx", A[0]); handA.setAttribute("cy", A[1]);
+        handB.setAttribute("cx", B[0]); handB.setAttribute("cy", B[1]);
+        // test hooks: the ends, the blade's normal, and px still to travel along it
+        svg.dataset.a = A[0].toFixed(2) + "," + A[1].toFixed(2);
+        svg.dataset.b = B[0].toFixed(2) + "," + B[1].toFixed(2);
+        svg.dataset.n = c.nx.toFixed(4) + "," + c.ny.toFixed(4);
+        svg.dataset.err = ((halfAt(c) - c.t) / unit).toFixed(2);
       };
-      svg.dataset.n = nx.toFixed(4) + "," + ny.toFixed(4);
-      draw(t);
+      draw();
 
-      const tStart = t;
       let settled = false, touched = false;
+      // which: "a" | "b" | "all" (the whole blade, keeping its lean). Deltas in svg units.
+      function moveEnds(which, dx, dy) {
+        if (settled) return;
+        let na = A, nb = B;
+        if (which === "all") {
+          dx = clamp(dx, -LIM - Math.min(A[0], B[0]), LIM - Math.max(A[0], B[0]));
+          dy = clamp(dy, -LIM - Math.min(A[1], B[1]), LIM - Math.max(A[1], B[1]));
+          na = [A[0] + dx, A[1] + dy]; nb = [B[0] + dx, B[1] + dy];
+        } else {
+          const p = which === "a" ? A : B;
+          const q = [clamp(p[0] + dx, -LIM, LIM), clamp(p[1] + dy, -LIM, LIM)];
+          if (which === "a") na = q; else nb = q;
+        }
+        if (Math.hypot(nb[0] - na[0], nb[1] - na[1]) < MIN) return;
+        A = na; B = nb; touched = true;
+        draw();
+      }
       function finish() {
         if (settled) return; settled = true;
-        const f = frac(t), pctA = Math.round(f * 100);
+        const c = cutOf(A, B);
+        const f = frac(c, c.t), pctA = Math.round(f * 100);
         const won = Math.abs(f - 0.5) * 100 <= tol;
         // the cut: two real pieces drift apart, and the split is read out
         shape.remove();
         [[true, -1], [false, 1]].forEach(side => {
-          const piece = polyClip(pts, nx, ny, t, side[0]);
+          const piece = polyClip(pts, c.nx, c.ny, c.t, side[0]);
           if (piece.length < 3) return;
           const node = svgEl("polygon", { class: "halve-piece", points: ptsAttr(piece) });
           svg.insertBefore(node, blade);
           requestAnimationFrame(() => {
-            node.style.transform = "translate(" + (nx * 7 * side[1]) + "px," + (ny * 7 * side[1]) + "px)";
+            node.style.transform = "translate(" + (c.nx * 7 * side[1]) + "px," + (c.ny * 7 * side[1]) + "px)";
           });
         });
         if (won) wrap.classList.add("halve-good");
-        else { const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, tHalf); svg.appendChild(truth); }
+        else { const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, c, halfAt(c)); svg.appendChild(truth); }
         blade.style.opacity = "0";
+        handA.remove(); handB.remove(); cutBtn.remove();
         hint.textContent = pctA + " : " + (100 - pctA);
         if (won) ctx.win(); else ctx.lose();
       }
-      const detach = drag2d(svg, {
-        onMove(dx, dy) { if (!settled) draw(clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8)); },
-        onEnd(dx, dy) {
-          if (settled) return;
-          t = clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8);
-          finish();
-        }
-      });
+
+      // pointer: each finger (or the mouse) takes the nearest end; away from both
+      // ends it carries the whole blade. Two fingers can hold both ends at once.
+      const grabs = {};
+      const at = (e) => {
+        const r = svg.getBoundingClientRect();
+        return [(e.clientX - r.left) / r.width * 300 - 150, (e.clientY - r.top) / r.height * 300 - 150];
+      };
+      function down(e) {
+        if (settled) return;
+        const p = at(e);
+        const da = Math.hypot(p[0] - A[0], p[1] - A[1]), db = Math.hypot(p[0] - B[0], p[1] - B[1]);
+        let which = Math.min(da, db) > 55 ? "all" : da < db ? "a" : "b";
+        for (const k in grabs) if (grabs[k].which === which) which = which === "a" ? "b" : which === "b" ? "a" : which;
+        grabs[e.pointerId] = { which: which, last: p };
+        try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+        e.preventDefault();
+      }
+      function move(e) {
+        const g = grabs[e.pointerId];
+        if (!g) return;
+        const p = at(e);
+        moveEnds(g.which, p[0] - g.last[0], p[1] - g.last[1]);
+        g.last = p;
+      }
+      function up(e) { delete grabs[e.pointerId]; }
+      svg.addEventListener("pointerdown", down);
+      svg.addEventListener("pointermove", move);
+      svg.addEventListener("pointerup", up);
+      svg.addEventListener("pointercancel", up);
+      cutBtn.addEventListener("click", finish);
+
       ctx.controls({
-        nudge(dx, dy) {
-          if (settled) return; touched = true;
-          // a straight blade answers to its own axis; an angled one to the stick's lean
-          t = clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8);
-          draw(t);
+        // two sticks: left stick carries the left end, d-pad / arrows slide the whole blade
+        nudge(dx, dy, f) {
+          const kx = f ? f.kx : 0, ky = f ? f.ky : 0;
+          if (!ctx.twin) { moveEnds("all", dx * unit, dy * unit); return; }
+          if (kx || ky) moveEnds("all", kx * unit, ky * unit);
+          if (dx - kx || dy - ky) moveEnds("a", (dx - kx) * unit, (dy - ky) * unit);
         },
-        cancel() { if (settled) return; t = tStart; draw(t); },
+        nudge2(dx, dy) { moveEnds("b", dx * unit, dy * unit); },
+        cancel() { if (settled) return; A = startA; B = startB; draw(); },
         confirm: finish
       });
-      return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
+      return {
+        timeUp() { if (touched) finish(); },
+        destroy() {
+          svg.removeEventListener("pointerdown", down);
+          svg.removeEventListener("pointermove", move);
+          svg.removeEventListener("pointerup", up);
+          svg.removeEventListener("pointercancel", up);
+        }
+      };
     }
   };
 
