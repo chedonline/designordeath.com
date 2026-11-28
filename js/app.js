@@ -15,5 +15,19 @@
 
   UI.init();
   Engine.init();
+
+  // Controller / keyboard: A (or Enter) presses the visible screen's main
+  // button, B (or Esc) goes home from the game-over screen.
+  Input.menu = {
+    confirm() {
+      const b = document.querySelector(".screen:not(.hidden) .btn-primary");
+      if (b) b.click();
+    },
+    back() {
+      const over = document.getElementById("screen-over");
+      if (!over.classList.contains("hidden")) document.getElementById("btn-home").click();
+    }
+  };
+  Input.init();
   document.getElementById("home-best").textContent = Engine.best;
 })();

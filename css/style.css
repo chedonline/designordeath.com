@@ -191,6 +191,22 @@ body {
 .mg-hint { margin-top: 2.2em; color: var(--muted); font-size: 13px; letter-spacing: 0.01em; text-align: center; }
 .mg-hint-top { margin-top: 0; margin-bottom: 1.6em; }
 
+/* ---------- controller ---------- */
+.pad-only { display: none; color: var(--muted); font-size: 12.5px; letter-spacing: 0.02em; }
+body[data-pad="1"] .pad-only { display: block; }
+.mg-focus { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- HALVE! (cut it into two equal halves, by eye) ---------- */
+.halve-wrap { text-align: center; user-select: none; }
+.halve-svg { width: min(78vw, 300px); height: auto; display: block; margin: 0 auto;
+  touch-action: none; cursor: grab; overflow: visible; }
+.halve-shape { fill: var(--ink); }
+.halve-blade { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.halve-piece { fill: var(--ink); transition: transform .22s ease, fill .2s ease; }
+.halve-good .halve-piece { fill: var(--good); }
+.halve-true { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.halve-wrap .mg-hint { font-variant-numeric: tabular-nums; }
+
 /* ---------- ALIGN! (no guide — the group is the reference) ---------- */
 .align-wrap { width: min(80vw, 320px); user-select: none; }
 .align-wrap.align-vert { width: auto; }

@@ -87,6 +87,7 @@
     next() {
       this.round++;
       this._resolved = false;
+      Input.clear();
       const ids = Object.keys(MICROGAMES);
       const id = ids[Math.floor(this.rng() * ids.length)];
       this.current = { id: id, game: MICROGAMES[id], api: null };
@@ -104,6 +105,8 @@
         rng: this.rng,
         content: DOD_CONTENT[this.current.id] || {},
         onDrag: onDrag,
+        input: Input.mode,                       // pointer | pad | keys (for hint wording)
+        controls: (h) => Input.bind(h),          // controller / keyboard handlers
         win: () => this.onResult(true),
         lose: () => this.onResult(false)
       };
@@ -117,7 +120,14 @@
       const tick = () => {
         const remain = this._deadline - performance.now();
         UI.setCountdown(Math.max(0, remain / ms));
-        if (remain <= 0) { this.onResult(false); return; }
+        if (remain <= 0) {
+          // Controller rule: time's up judges where you left it (a game opts in
+          // with api.timeUp). If it doesn't call win(), this is a miss.
+          const api = this.current && this.current.api;
+          if (api && api.timeUp) { try { api.timeUp(); } catch (_) {} }
+          this.onResult(false);
+          return;
+        }
         this._raf = requestAnimationFrame(tick);
       };
       this._raf = requestAnimationFrame(tick);
@@ -134,6 +144,8 @@
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
+      Input.clear();
+      Input.rumble(win ? "win" : (this.lives <= 1 ? "dead" : "lose"));
 
       if (win) {
         this.combo++;

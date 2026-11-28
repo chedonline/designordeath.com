@@ -1,4 +1,4 @@
-/* DESIGN OR DEATH — microgame registry.
+﻿/* DESIGN OR DEATH â€” microgame registry.
    Each microgame is a factory:  create(stage, ctx) -> { destroy() }
      stage : the #stage DOM element to render into
      ctx   : { difficulty, rng, content, onDrag, win(), lose() }
@@ -6,7 +6,7 @@
    ctx.win() or ctx.lose() exactly once (extra calls are ignored by the engine).
    Adding a new microgame = one more entry in MICROGAMES, zero engine changes.
 
-   Design spec (Charles, 2026-07-13): no visible target/guide where possible —
+   Design spec (Charles, 2026-07-13): no visible target/guide where possible â€”
    test JUDGMENT, not mechanical matching. Vary the parameter each round so the
    player can't autopilot. Reward the eye over the ruler. */
 (function () {
@@ -22,6 +22,42 @@
   const rand = (rng, lo, hi) => lo + (hi - lo) * rng();
   const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
   const sign = (rng) => (rng() < 0.5 ? -1 : 1);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // Hint wording follows whatever the player last touched.
+  const how = (ctx, pointer, pad, keys) =>
+    ctx.input === "pad" ? pad : ctx.input === "keys" ? keys : pointer;
+
+  // ---- polygon maths for HALVE! ----
+  const polyArea = (pts) => {
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return Math.abs(a) / 2;
+  };
+  // Keep the part of the polygon on one side of the line  nÂ·p = t.
+  const polyClip = (pts, nx, ny, t, below) => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      let da = a[0] * nx + a[1] * ny - t, db = b[0] * nx + b[1] * ny - t;
+      if (!below) { da = -da; db = -db; }
+      if (da <= 0) out.push(a);
+      if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+        const k = da / (da - db);
+        out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+      }
+    }
+    return out;
+  };
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+  const ptsAttr = (pts) => pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
 
   // A 2D pointer drag (the shared ctx.onDrag is horizontal-only). Returns detach.
   function drag2d(node, handlers) {
@@ -53,7 +89,7 @@
     return 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
   }
 
-  // HSV(0..360,0..1,0..1) -> "rgb(r,g,b)" — used by the color wheel.
+  // HSV(0..360,0..1,0..1) -> "rgb(r,g,b)" â€” used by the color wheel.
   function hsvRgb(h, s, v) {
     h = ((h % 360) + 360) % 360;
     const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
@@ -71,7 +107,7 @@
 
   const MICROGAMES = {
 
-    // ---------- KERN! — drag the loose letter to fix the spacing ----------
+    // ---------- KERN! â€” drag the loose letter to fix the spacing ----------
     kern: {
       id: "kern",
       command: "KERN!",
@@ -96,30 +132,41 @@
           letters.push(s);
         }
         wrap.appendChild(row);
-        wrap.appendChild(el("div", "mg-hint", "drag the highlighted letter to fix the spacing"));
+        wrap.appendChild(el("div", "mg-hint", how(ctx,
+          "drag the highlighted letter to fix the spacing",
+          "nudge the letter with the stick Â· â’¶ to set",
+          "arrow keys nudge the letter Â· Enter to set")));
         stage.appendChild(wrap);
 
         const target = letters[idx];
-        let settled = false;
+        let settled = false, touched = false;
+        function finish() {
+          if (settled) return; settled = true;
+          const won = Math.abs(offset) <= tolerance;
+          target.style.transform = "translateX(0px)";
+          target.classList.add(won ? "kern-good" : "kern-fix");
+          if (won) ctx.win(); else ctx.lose();
+        }
         const detach = ctx.onDrag(target, {
           onMove(dx) { if (settled) return; target.style.transform = "translateX(" + (offset + dx) + "px)"; },
-          onEnd(dx) {
-            if (settled) return; settled = true;
-            offset += dx;
-            const won = Math.abs(offset) <= tolerance;
-            target.style.transform = "translateX(0px)";
-            target.classList.add(won ? "kern-good" : "kern-fix");
-            if (won) ctx.win(); else ctx.lose();
-          }
+          onEnd(dx) { if (settled) return; offset += dx; finish(); }
         });
-        return { destroy() { detach(); } };
+        ctx.controls({
+          nudge(dx) {
+            if (settled) return; touched = true;
+            offset = clamp(offset + dx, -maxWrong * 2, maxWrong * 2);
+            target.style.transform = "translateX(" + offset + "px)";
+          },
+          confirm: finish
+        });
+        return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
       }
     },
 
-    // ---------- ALIGN! — no guide; read the group's shared edge, join it ----------
+    // ---------- ALIGN! â€” no guide; read the group's shared edge, join it ----------
     // The group (varying sizes) establishes the alignment; one stray is off.
-    // Which edge (left/right/center · top/bottom/middle) varies every round, so
-    // the player must SEE the relationship — not chase a line.
+    // Which edge (left/right/center Â· top/bottom/middle) varies every round, so
+    // the player must SEE the relationship â€” not chase a line.
     align: {
       id: "align",
       command: "ALIGN!",
@@ -149,30 +196,38 @@
           stack.appendChild(bar);
         }
         wrap.appendChild(stack);
-        wrap.appendChild(el("div", "mg-hint", "drag the red one into alignment with the rest"));
+        wrap.appendChild(el("div", "mg-hint", how(ctx,
+          "drag the red one into alignment with the rest",
+          "nudge the red one into line Â· â’¶ to set",
+          "arrow keys nudge the red one Â· Enter to set")));
         stage.appendChild(wrap);
 
-        let settled = false;
+        let settled = false, touched = false;
+        const show = (v) => { stray.style.transform = horiz ? "translateX(" + v + "px)" : "translateY(" + v + "px)"; };
+        function finish() {
+          if (settled) return; settled = true;
+          const won = Math.abs(off) <= tol;
+          stray.style.transform = "translate(0px,0px)";
+          stray.classList.add(won ? "align-good" : "align-fix");
+          if (won) ctx.win(); else ctx.lose();
+        }
         const detach = drag2d(stray, {
-          onMove(dx, dy) {
-            if (settled) return;
-            const d = horiz ? dx : dy;
-            stray.style.transform = horiz ? "translateX(" + (off + d) + "px)" : "translateY(" + (off + d) + "px)";
-          },
-          onEnd(dx, dy) {
-            if (settled) return; settled = true;
-            off += horiz ? dx : dy;
-            const won = Math.abs(off) <= tol;
-            stray.style.transform = "translate(0px,0px)";
-            stray.classList.add(won ? "align-good" : "align-fix");
-            if (won) ctx.win(); else ctx.lose();
-          }
+          onMove(dx, dy) { if (settled) return; show(off + (horiz ? dx : dy)); },
+          onEnd(dx, dy) { if (settled) return; off += horiz ? dx : dy; finish(); }
         });
-        return { destroy() { detach(); } };
+        ctx.controls({
+          nudge(dx, dy) {
+            if (settled) return; touched = true;
+            off = clamp(off + (horiz ? dx : dy), -maxWrong * 2, maxWrong * 2);
+            show(off);
+          },
+          confirm: finish
+        });
+        return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
       }
     },
 
-    // ---------- CENTER! — no frame; center the object in the viewport ----------
+    // ---------- CENTER! â€” no frame; center the object in the viewport ----------
     // Shape + size vary. The reference is the play area's own edges.
     center: {
       id: "center",
@@ -199,34 +254,49 @@
         place();
         arena.appendChild(obj);
 
-        const hint = el("div", "mg-hint center-hint", "drag it dead-center — no frame, trust your eye");
+        const hint = el("div", "mg-hint center-hint", how(ctx,
+          "drag it dead-center â€” no frame, trust your eye",
+          "steer it dead-center Â· â’¶ to set",
+          "arrow keys steer it dead-center Â· Enter to set"));
         arena.appendChild(hint);
         const cross = el("div", "center-cross");
         cross.appendChild(el("div", "center-cross-v"));
         cross.appendChild(el("div", "center-cross-h"));
         arena.appendChild(cross);
 
-        let settled = false;
+        let settled = false, touched = false;
+        function finish() {
+          if (settled) return; settled = true;
+          const won = Math.hypot(ox, oy) <= tol;
+          ox = 0; oy = 0; place();                            // teach: snap to true center
+          cross.classList.add("show");
+          obj.classList.add(won ? "center-good" : "center-fix");
+          if (won) ctx.win(); else ctx.lose();
+        }
         const detach = drag2d(obj, {
           onMove(dx, dy) {
             if (settled) return;
             obj.style.transform = "translate(-50%,-50%) translate(" + (ox + dx) + "px," + (oy + dy) + "px)";
           },
-          onEnd(dx, dy) {
-            if (settled) return; settled = true;
-            ox += dx; oy += dy;
-            const won = Math.hypot(ox, oy) <= tol;
-            ox = 0; oy = 0; place();                          // teach: snap to true center
-            cross.classList.add("show");
-            obj.classList.add(won ? "center-good" : "center-fix");
-            if (won) ctx.win(); else ctx.lose();
-          }
+          onEnd(dx, dy) { if (settled) return; ox += dx; oy += dy; finish(); }
         });
-        return { destroy() { detach(); obj.remove(); hint.remove(); cross.remove(); } };
+        const limX = rect.width / 2 - size / 2, limY = rect.height / 2 - size / 2;
+        ctx.controls({
+          nudge(dx, dy) {
+            if (settled) return; touched = true;
+            ox = clamp(ox + dx, -limX, limX); oy = clamp(oy + dy, -limY, limY);
+            place();
+          },
+          confirm: finish
+        });
+        return {
+          destroy() { detach(); obj.remove(); hint.remove(); cross.remove(); },
+          timeUp() { if (touched) finish(); }
+        };
       }
     },
 
-    // ---------- PICK! — tap the readable chip (contrast). Always 4 options. ----------
+    // ---------- PICK! â€” tap the readable chip (contrast). Always 4 options. ----------
     pick: {
       id: "pick",
       command: "PICK!",
@@ -245,29 +315,47 @@
         }
 
         const wrap = el("div", "pick-wrap");
-        wrap.appendChild(el("div", "mg-hint mg-hint-top", "tap the one you can actually read"));
+        wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
+          "tap the one you can actually read",
+          "move to the one you can actually read Â· â’¶",
+          "arrows to the one you can actually read Â· Enter")));
         const row = el("div", "pick-row");
-        let answered = false;
+        let answered = false, focus = -1;
+        function choose(i) {
+          if (answered) return; answered = true;
+          const won = i === correctIdx;
+          setFocus(-1);
+          row.children[correctIdx].classList.add("pick-answer");
+          if (!won) row.children[i].classList.add("pick-wrong");
+          if (won) ctx.win(); else ctx.lose();
+        }
+        function setFocus(i) {
+          focus = i;
+          for (let k = 0; k < row.children.length; k++) row.children[k].classList.toggle("mg-focus", k === i);
+        }
         chips.forEach((c, i) => {
           const chip = el("button", "pick-chip", "Aa");
+          chip.tabIndex = -1;
           chip.style.background = "hsl(" + c.h + "," + c.s + "%," + c.l + "%)";
-          chip.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            if (answered) return; answered = true;
-            const won = i === correctIdx;
-            row.children[correctIdx].classList.add("pick-answer");
-            if (!won) chip.classList.add("pick-wrong");
-            if (won) ctx.win(); else ctx.lose();
-          });
+          chip.addEventListener("pointerdown", (e) => { e.preventDefault(); choose(i); });
           row.appendChild(chip);
         });
         wrap.appendChild(row);
         stage.appendChild(wrap);
+        if (ctx.input !== "pointer") setFocus(0);
+        ctx.controls({
+          step(dx, dy) {
+            if (answered) return;
+            const d = dx || dy;
+            setFocus(focus < 0 ? 0 : (focus + d + n) % n);
+          },
+          confirm() { if (focus >= 0) choose(focus); }
+        });
         return { destroy() {} };
       }
     },
 
-    // ---------- ODD ONE! — tap the tile that doesn't match ----------
+    // ---------- ODD ONE! â€” tap the tile that doesn't match ----------
     odd: {
       id: "odd",
       command: "ODD ONE!",
@@ -281,35 +369,56 @@
         const oddH = (baseH + sign(ctx.rng) * delta + 360) % 360;
 
         const wrap = el("div", "odd-wrap");
-        wrap.appendChild(el("div", "mg-hint mg-hint-top", "tap the tile that's different"));
+        wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
+          "tap the tile that's different",
+          "move to the tile that's different Â· â’¶",
+          "arrows to the tile that's different Â· Enter")));
         const grid = el("div", "odd-grid");
         grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
         grid.style.maxWidth = Math.min(340, cols * 78) + "px";
-        let answered = false;
+        let answered = false, focus = -1;
+        function choose(i) {
+          if (answered) return; answered = true;
+          const won = i === oddIdx;
+          setFocus(-1);
+          grid.children[oddIdx].classList.add("odd-answer");
+          if (!won) grid.children[i].classList.add("odd-wrong");
+          if (won) ctx.win(); else ctx.lose();
+        }
+        function setFocus(i) {
+          focus = i;
+          for (let k = 0; k < grid.children.length; k++) grid.children[k].classList.toggle("mg-focus", k === i);
+        }
         for (let i = 0; i < total; i++) {
           const t = el("button", "odd-tile");
+          t.tabIndex = -1;
           t.style.background = "hsl(" + (i === oddIdx ? oddH : baseH) + "," + s + "%," + l + "%)";
-          t.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            if (answered) return; answered = true;
-            const won = i === oddIdx;
-            grid.children[oddIdx].classList.add("odd-answer");
-            if (!won) t.classList.add("odd-wrong");
-            if (won) ctx.win(); else ctx.lose();
-          });
+          t.addEventListener("pointerdown", (e) => { e.preventDefault(); choose(i); });
           grid.appendChild(t);
         }
         wrap.appendChild(grid);
         stage.appendChild(wrap);
+        const mid = Math.floor(total / 2);                   // start in the middle: fair to every tile
+        if (ctx.input !== "pointer") setFocus(mid);
+        ctx.controls({
+          step(dx, dy) {
+            if (answered) return;
+            if (focus < 0) { setFocus(mid); return; }
+            const c = clamp(focus % cols + dx, 0, cols - 1);
+            const r = clamp(Math.floor(focus / cols) + dy, 0, cols - 1);
+            setFocus(r * cols + c);
+          },
+          confirm() { if (focus >= 0) choose(focus); }
+        });
         return { destroy() {} };
       }
     }
 
   };
 
-  // ---------- COLOR wheel (theory) — MATCH! / COMPLEMENT! / TRIAD! ----------
+  // ---------- COLOR wheel (theory) â€” MATCH! / COMPLEMENT! / TRIAD! ----------
   // One hue+saturation wheel; the mode changes what you're tapping for. The
-  // correct spot is never marked — you reason it from color theory.
+  // correct spot is never marked â€” you reason it from color theory.
   function colorGame(mode, command, hint) {
     return {
       id: "color-" + mode,
@@ -325,7 +434,8 @@
         const sTol = Math.max(0.12, 0.3 - (ctx.difficulty - 1) * 0.035);
 
         const wrap = el("div", "color-wrap");
-        wrap.appendChild(el("div", "mg-hint mg-hint-top", hint));
+        wrap.appendChild(el("div", "mg-hint mg-hint-top", hint + how(ctx,
+          "", " Â· point the stick, â’¶ to lock", " Â· arrows move, Enter to lock")));
         const swatch = el("div", "color-target");
         swatch.style.background = hsvRgb(targetH, targetS, 1);
         wrap.appendChild(swatch);
@@ -367,8 +477,12 @@
           e.preventDefault(); cur = locate(e); setPicker(cur.h, cur.s); }
         function move(e) { if (settled || e.buttons === 0) return; cur = locate(e); setPicker(cur.h, cur.s); }
         function up(e) {
-          if (settled) return; settled = true;
+          if (settled) return;
           cur = locate(e); setPicker(cur.h, cur.s);
+          finish();
+        }
+        function finish() {
+          if (settled) return; settled = true;
           const won = sols.some(so => hueDiff(cur.h, so.h) <= hTol && Math.abs(cur.s - so.s) <= sTol);
           const m = toXY(sols[0].h, sols[0].s);              // reveal the true answer
           marker.style.transform = "translate(-50%,-50%) translate(" + m.x + "px," + m.y + "px)";
@@ -381,7 +495,35 @@
         wheel.addEventListener("pointermove", move);
         wheel.addEventListener("pointerup", up);
         wheel.addEventListener("pointercancel", up);
-        return { destroy() {
+
+        // Controller: the stick IS the wheel â€” direction = hue, tilt = saturation.
+        // D-pad / arrows walk the picker a pixel at a time for the fine work.
+        let touched = false, prevMag = 0;
+        ctx.controls({
+          stick(x, y, on) {
+            if (settled) return;
+            if (!on) { prevMag = 0; return; }
+            const mag = Math.hypot(x, y);
+            const letGo = mag < prevMag - 0.08;              // springing back: keep the spot
+            prevMag = mag;
+            if (letGo) return;
+            touched = true;
+            cur = { h: ((Math.atan2(y, x) / DEG) + 360) % 360, s: Math.min(1, mag) };
+            setPicker(cur.h, cur.s);
+          },
+          nudge(dx, dy, f) {
+            if (settled || (!f.kx && !f.ky)) return;
+            touched = true;
+            const p = toXY(cur.h, cur.s);
+            let x = p.x + f.kx, y = p.y + f.ky;
+            const d = Math.hypot(x, y);
+            if (d > R) { x = x * R / d; y = y * R / d; }
+            cur = { h: ((Math.atan2(y, x) / DEG) + 360) % 360, s: Math.min(1, Math.hypot(x, y) / R) };
+            setPicker(cur.h, cur.s);
+          },
+          confirm: finish
+        });
+        return { timeUp() { if (touched) finish(); }, destroy() {
           wheel.removeEventListener("pointerdown", down);
           wheel.removeEventListener("pointermove", move);
           wheel.removeEventListener("pointerup", up);
@@ -391,11 +533,114 @@
     };
   }
   const cm = colorGame("match", "MATCH!", "find this exact color on the wheel");
-  const cc = colorGame("complement", "COMPLEMENT!", "tap this color's complement");
-  const ct = colorGame("triad", "TRIAD!", "tap a triad partner of this color");
+  const cc = colorGame("complement", "COMPLEMENT!", "find this color's complement");
+  const ct = colorGame("triad", "TRIAD!", "find a triad partner of this color");
   MICROGAMES[cm.id] = cm;
   MICROGAMES[cc.id] = cc;
   MICROGAMES[ct.id] = ct;
+
+  // ---------- HALVE! â€” one cut, two equal halves, judged by area ----------
+  // No midline, no ruler. The shape, its rotation and the blade's angle change
+  // every round, so "the middle" is never where it was last time.
+  const HALVE_SHAPES = {
+    rect: [[-90, -55], [90, -55], [90, 55], [-90, 55]],
+    circle: Array.from({ length: 48 }, (_, i) =>
+      [Math.cos(i / 48 * Math.PI * 2) * 85, Math.sin(i / 48 * Math.PI * 2) * 85]),
+    triangle: [[0, -95], [100, 80], [-100, 80]],
+    trapezoid: [[-50, -70], [50, -70], [105, 70], [-105, 70]],
+    house: [[0, -100], [85, -25], [85, 90], [-85, 90], [-85, -25]],
+    ell: [[-90, -90], [-10, -90], [-10, 10], [90, 10], [90, 90], [-90, 90]]
+  };
+  MICROGAMES.halve = {
+    id: "halve",
+    command: "HALVE!",
+    create(stage, ctx) {
+      const d = ctx.difficulty;
+      const names = d < 2 ? ["rect", "circle", "triangle", "trapezoid"] : Object.keys(HALVE_SHAPES);
+      const rot = (d < 2 ? pick(ctx.rng, [0, 90, 180, 270]) : rand(ctx.rng, 0, 360)) * DEG;
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+      const pts = HALVE_SHAPES[pick(ctx.rng, names)].map(p => [p[0] * cr - p[1] * sr, p[0] * sr + p[1] * cr]);
+      // the blade travels along its normal n; early rounds cut straight, later ones at any angle
+      const ang = (d < 2 ? pick(ctx.rng, [0, 90]) : rand(ctx.rng, 0, 180)) * DEG;
+      const nx = Math.cos(ang), ny = Math.sin(ang);
+      const tol = Math.max(3, 8 - (d - 1) * 1.25);            // percentage points off 50/50
+
+      const total = polyArea(pts);
+      const frac = (t) => polyArea(polyClip(pts, nx, ny, t, true)) / total;
+      let lo = Infinity, hi = -Infinity;
+      pts.forEach(p => { const v = p[0] * nx + p[1] * ny; lo = Math.min(lo, v); hi = Math.max(hi, v); });
+      let a = lo, b = hi;                                      // bisect for the true half
+      for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (frac(m) < 0.5) a = m; else b = m; }
+      const tHalf = (a + b) / 2;
+      let t = clamp(tHalf + sign(ctx.rng) * (hi - lo) * rand(ctx.rng, 0.26, 0.42), lo - 8, hi + 8);
+
+      const wrap = el("div", "halve-wrap");
+      const svg = svgEl("svg", { viewBox: "-150 -150 300 300", class: "halve-svg" });
+      const shape = svgEl("polygon", { class: "halve-shape", points: ptsAttr(pts) });
+      const blade = svgEl("line", { class: "halve-blade" });
+      svg.appendChild(shape); svg.appendChild(blade);
+      wrap.appendChild(svg);
+      const hint = el("div", "mg-hint", how(ctx,
+        "drag the blade â€” cut it into two equal halves",
+        "stick moves the blade Â· â’¶ to cut",
+        "arrows move the blade Â· Enter to cut"));
+      wrap.appendChild(hint);
+      stage.appendChild(wrap);
+
+      const unit = 300 / (svg.clientWidth || 300);            // svg units per CSS px
+      const lineAt = (node, v) => {
+        node.setAttribute("x1", v * nx + ny * 150); node.setAttribute("y1", v * ny - nx * 150);
+        node.setAttribute("x2", v * nx - ny * 150); node.setAttribute("y2", v * ny + nx * 150);
+      };
+      const draw = (v) => {
+        lineAt(blade, v);
+        svg.dataset.err = ((tHalf - v) / unit).toFixed(2);     // test hook: px still to travel
+      };
+      svg.dataset.n = nx.toFixed(4) + "," + ny.toFixed(4);
+      draw(t);
+
+      let settled = false, touched = false;
+      function finish() {
+        if (settled) return; settled = true;
+        const f = frac(t), pctA = Math.round(f * 100);
+        const won = Math.abs(f - 0.5) * 100 <= tol;
+        // the cut: two real pieces drift apart, and the split is read out
+        shape.remove();
+        [[true, -1], [false, 1]].forEach(side => {
+          const piece = polyClip(pts, nx, ny, t, side[0]);
+          if (piece.length < 3) return;
+          const node = svgEl("polygon", { class: "halve-piece", points: ptsAttr(piece) });
+          svg.insertBefore(node, blade);
+          requestAnimationFrame(() => {
+            node.style.transform = "translate(" + (nx * 7 * side[1]) + "px," + (ny * 7 * side[1]) + "px)";
+          });
+        });
+        if (won) wrap.classList.add("halve-good");
+        else { const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, tHalf); svg.appendChild(truth); }
+        blade.style.opacity = "0";
+        hint.textContent = pctA + " : " + (100 - pctA);
+        if (won) ctx.win(); else ctx.lose();
+      }
+      const detach = drag2d(svg, {
+        onMove(dx, dy) { if (!settled) draw(clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8)); },
+        onEnd(dx, dy) {
+          if (settled) return;
+          t = clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8);
+          finish();
+        }
+      });
+      ctx.controls({
+        nudge(dx, dy) {
+          if (settled) return; touched = true;
+          // a straight blade answers to its own axis; an angled one to the stick's lean
+          t = clamp(t + (dx * nx + dy * ny) * unit, lo - 8, hi + 8);
+          draw(t);
+        },
+        confirm: finish
+      });
+      return { destroy() { detach(); }, timeUp() { if (touched) finish(); } };
+    }
+  };
 
   window.MICROGAMES = MICROGAMES;
 })();
