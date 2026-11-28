@@ -1,4 +1,4 @@
-﻿/* DESIGN OR DEATH â€” microgame registry.
+/* DESIGN OR DEATH — microgame registry.
    Each microgame is a factory:  create(stage, ctx) -> { destroy() }
      stage : the #stage DOM element to render into
      ctx   : { difficulty, rng, content, onDrag, win(), lose() }
@@ -6,7 +6,7 @@
    ctx.win() or ctx.lose() exactly once (extra calls are ignored by the engine).
    Adding a new microgame = one more entry in MICROGAMES, zero engine changes.
 
-   Design spec (Charles, 2026-07-13): no visible target/guide where possible â€”
+   Design spec (Charles, 2026-07-13): no visible target/guide where possible —
    test JUDGMENT, not mechanical matching. Vary the parameter each round so the
    player can't autopilot. Reward the eye over the ruler. */
 (function () {
@@ -36,7 +36,7 @@
     }
     return Math.abs(a) / 2;
   };
-  // Keep the part of the polygon on one side of the line  nÂ·p = t.
+  // Keep the part of the polygon on one side of the line  n·p = t.
   const polyClip = (pts, nx, ny, t, below) => {
     const out = [];
     for (let i = 0; i < pts.length; i++) {
@@ -89,7 +89,7 @@
     return 0.2126 * lin(f(0)) + 0.7152 * lin(f(8)) + 0.0722 * lin(f(4));
   }
 
-  // HSV(0..360,0..1,0..1) -> "rgb(r,g,b)" â€” used by the color wheel.
+  // HSV(0..360,0..1,0..1) -> "rgb(r,g,b)" — used by the color wheel.
   function hsvRgb(h, s, v) {
     h = ((h % 360) + 360) % 360;
     const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
@@ -107,7 +107,7 @@
 
   const MICROGAMES = {
 
-    // ---------- KERN! â€” drag the loose letter to fix the spacing ----------
+    // ---------- KERN! — drag the loose letter to fix the spacing ----------
     kern: {
       id: "kern",
       command: "KERN!",
@@ -134,8 +134,8 @@
         wrap.appendChild(row);
         wrap.appendChild(el("div", "mg-hint", how(ctx,
           "drag the highlighted letter to fix the spacing",
-          "nudge the letter with the stick Â· â’¶ to set",
-          "arrow keys nudge the letter Â· Enter to set")));
+          "nudge the letter with the stick · Ⓐ to set",
+          "arrow keys nudge the letter · Enter to set")));
         stage.appendChild(wrap);
 
         const target = letters[idx];
@@ -163,10 +163,10 @@
       }
     },
 
-    // ---------- ALIGN! â€” no guide; read the group's shared edge, join it ----------
+    // ---------- ALIGN! — no guide; read the group's shared edge, join it ----------
     // The group (varying sizes) establishes the alignment; one stray is off.
-    // Which edge (left/right/center Â· top/bottom/middle) varies every round, so
-    // the player must SEE the relationship â€” not chase a line.
+    // Which edge (left/right/center · top/bottom/middle) varies every round, so
+    // the player must SEE the relationship — not chase a line.
     align: {
       id: "align",
       command: "ALIGN!",
@@ -198,8 +198,8 @@
         wrap.appendChild(stack);
         wrap.appendChild(el("div", "mg-hint", how(ctx,
           "drag the red one into alignment with the rest",
-          "nudge the red one into line Â· â’¶ to set",
-          "arrow keys nudge the red one Â· Enter to set")));
+          "nudge the red one into line · Ⓐ to set",
+          "arrow keys nudge the red one · Enter to set")));
         stage.appendChild(wrap);
 
         let settled = false, touched = false;
@@ -227,7 +227,7 @@
       }
     },
 
-    // ---------- CENTER! â€” no frame; center the object in the viewport ----------
+    // ---------- CENTER! — no frame; center the object in the viewport ----------
     // Shape + size vary. The reference is the play area's own edges.
     center: {
       id: "center",
@@ -255,9 +255,9 @@
         arena.appendChild(obj);
 
         const hint = el("div", "mg-hint center-hint", how(ctx,
-          "drag it dead-center â€” no frame, trust your eye",
-          "steer it dead-center Â· â’¶ to set",
-          "arrow keys steer it dead-center Â· Enter to set"));
+          "drag it dead-center — no frame, trust your eye",
+          "steer it dead-center · Ⓐ to set",
+          "arrow keys steer it dead-center · Enter to set"));
         arena.appendChild(hint);
         const cross = el("div", "center-cross");
         cross.appendChild(el("div", "center-cross-v"));
@@ -296,7 +296,7 @@
       }
     },
 
-    // ---------- PICK! â€” tap the readable chip (contrast). Always 4 options. ----------
+    // ---------- PICK! — tap the readable chip (contrast). Always 4 options. ----------
     pick: {
       id: "pick",
       command: "PICK!",
@@ -317,8 +317,8 @@
         const wrap = el("div", "pick-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
           "tap the one you can actually read",
-          "move to the one you can actually read Â· â’¶",
-          "arrows to the one you can actually read Â· Enter")));
+          "move to the one you can actually read · Ⓐ",
+          "arrows to the one you can actually read · Enter")));
         const row = el("div", "pick-row");
         let answered = false, focus = -1;
         function choose(i) {
@@ -355,7 +355,7 @@
       }
     },
 
-    // ---------- ODD ONE! â€” tap the tile that doesn't match ----------
+    // ---------- ODD ONE! — tap the tile that doesn't match ----------
     odd: {
       id: "odd",
       command: "ODD ONE!",
@@ -371,8 +371,8 @@
         const wrap = el("div", "odd-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
           "tap the tile that's different",
-          "move to the tile that's different Â· â’¶",
-          "arrows to the tile that's different Â· Enter")));
+          "move to the tile that's different · Ⓐ",
+          "arrows to the tile that's different · Enter")));
         const grid = el("div", "odd-grid");
         grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
         grid.style.maxWidth = Math.min(340, cols * 78) + "px";
@@ -416,9 +416,9 @@
 
   };
 
-  // ---------- COLOR wheel (theory) â€” MATCH! / COMPLEMENT! / TRIAD! ----------
+  // ---------- COLOR wheel (theory) — MATCH! / COMPLEMENT! / TRIAD! ----------
   // One hue+saturation wheel; the mode changes what you're tapping for. The
-  // correct spot is never marked â€” you reason it from color theory.
+  // correct spot is never marked — you reason it from color theory.
   function colorGame(mode, command, hint) {
     return {
       id: "color-" + mode,
@@ -435,7 +435,7 @@
 
         const wrap = el("div", "color-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", hint + how(ctx,
-          "", " Â· point the stick, â’¶ to lock", " Â· arrows move, Enter to lock")));
+          "", " · point the stick, Ⓐ to lock", " · arrows move, Enter to lock")));
         const swatch = el("div", "color-target");
         swatch.style.background = hsvRgb(targetH, targetS, 1);
         wrap.appendChild(swatch);
@@ -496,7 +496,7 @@
         wheel.addEventListener("pointerup", up);
         wheel.addEventListener("pointercancel", up);
 
-        // Controller: the stick IS the wheel â€” direction = hue, tilt = saturation.
+        // Controller: the stick IS the wheel — direction = hue, tilt = saturation.
         // D-pad / arrows walk the picker a pixel at a time for the fine work.
         let touched = false, prevMag = 0;
         ctx.controls({
@@ -539,7 +539,7 @@
   MICROGAMES[cc.id] = cc;
   MICROGAMES[ct.id] = ct;
 
-  // ---------- HALVE! â€” one cut, two equal halves, judged by area ----------
+  // ---------- HALVE! — one cut, two equal halves, judged by area ----------
   // No midline, no ruler. The shape, its rotation and the blade's angle change
   // every round, so "the middle" is never where it was last time.
   const HALVE_SHAPES = {
@@ -581,9 +581,9 @@
       svg.appendChild(shape); svg.appendChild(blade);
       wrap.appendChild(svg);
       const hint = el("div", "mg-hint", how(ctx,
-        "drag the blade â€” cut it into two equal halves",
-        "stick moves the blade Â· â’¶ to cut",
-        "arrows move the blade Â· Enter to cut"));
+        "drag the blade — cut it into two equal halves",
+        "stick moves the blade · Ⓐ to cut",
+        "arrows move the blade · Enter to cut"));
       wrap.appendChild(hint);
       stage.appendChild(wrap);
 
