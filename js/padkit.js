@@ -14,6 +14,10 @@
    Use:   <script src="js/padkit.js"></script>
           PadKit.mount();                       // pill + modal + View button
           PadKit.mount({ pill: false });        // modal only (open it from a menu)
+          PadKit.mount({ at: "bottom-left" });  // pill corner: top (default), top-left,
+                                                //   top-right, bottom-left, bottom-right
+          PadKit.mount({ shield: true });       // older game that reads navigator.getGamepads()
+                                                //   itself: it sees no pads while the check is open
           if (PadKit.isOpen) { skip game input this frame }
 
    Canonical copy: projects/_slate/padkit/padkit.js. Edit there, copy out.
@@ -32,6 +36,10 @@
   color:var(--pk-muted,#8a8a8f);font:600 11px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em;
   cursor:pointer;opacity:.75;white-space:nowrap;max-width:86vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s,color .2s,border-color .2s}
 .pk-pill:hover{opacity:1}
+.pk-pill.pk-at-top-left{left:10px;transform:none}
+.pk-pill.pk-at-top-right{left:auto;right:10px;transform:none}
+.pk-pill.pk-at-bottom-left{left:10px;top:auto;bottom:10px;transform:none}
+.pk-pill.pk-at-bottom-right{left:auto;right:10px;top:auto;bottom:10px;transform:none}
 .pk-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--pk-muted,#8a8a8f);flex:none;box-sizing:border-box}
 .pk-pill.pk-on .pk-dot{background:var(--pk-on,#4cc38a);border-color:var(--pk-on,#4cc38a)}
 .pk-pill.pk-say{opacity:1;color:var(--pk-ink,#f2f2f0)}
@@ -81,7 +89,7 @@
     // headset dongle, a wheel, a virtual device: not only your controller).
     pads() {
       if (!navigator.getGamepads) return [];
-      const raw = navigator.getGamepads(), out = [];
+      const raw = this._get ? this._get() : navigator.getGamepads(), out = [];
       for (let i = 0; i < raw.length; i++) if (raw[i] && raw[i].connected !== false) out.push(raw[i]);
       return out;
     },
@@ -133,13 +141,20 @@
     mount(opts) {
       if (this._veil) return this;
       opts = opts || {};
+      // shield: a game that polls navigator.getGamepads() on its own gets an empty
+      // list while the check is open, so testing a button never plays the game.
+      if (opts.shield && navigator.getGamepads) {
+        const real = navigator.getGamepads.bind(navigator);
+        this._get = real;
+        navigator.getGamepads = () => (PadKit.isOpen ? [] : PadKit._get());
+      }
       const style = document.createElement("style");
       style.textContent = CSS;
       document.head.appendChild(style);
 
       if (opts.pill !== false) {
         const pill = this._pill = document.createElement("button");
-        pill.type = "button"; pill.className = "pk-pill"; pill.tabIndex = -1;
+        pill.type = "button"; pill.className = "pk-pill" + (opts.at && opts.at !== "top" ? " pk-at-" + opts.at : ""); pill.tabIndex = -1;
         pill.setAttribute("aria-label", "Controller status. Open the controller check.");
         pill.innerHTML = '<span class="pk-dot"></span><span class="pk-txt"></span>';
         pill.addEventListener("click", () => this.toggle());
@@ -185,9 +200,11 @@
       document.body.dataset.pkPad = p ? "1" : "0";
       if (this._pill) {
         const saying = now < this._sayUntil;
+        // count real controllers only (standard layout), never fewer than the one in play
+        const count = p ? Math.max(1, this.pads().filter((q) => q.mapping === "standard").length) : 0;
         const text = !this.supported() ? "No controller support"
           : saying ? this._say
-          : p ? "Controller" + (p.mapping === "standard" ? "" : " (basic)")
+          : p ? (count > 1 ? count + " controllers" : "Controller" + (p.mapping === "standard" ? "" : " (basic)"))
           : "No controller";
         const txt = this._pill.lastChild;
         if (txt.textContent !== text) txt.textContent = text;
