@@ -196,6 +196,9 @@ body {
 .mg-hint-top { margin-top: 0; margin-bottom: 1.6em; }
 
 /* ---------- controller ---------- */
+.link { margin-top: 10px; padding: 4px 6px; border: 0; background: none; color: var(--muted); font: inherit;
+  font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link:hover { color: var(--ink); }
 .pad-only { display: none; color: var(--muted); font-size: 12.5px; letter-spacing: 0.02em; }
 body[data-pad="1"] .pad-only { display: block; }
 .mg-focus { outline: 2px solid var(--ink); outline-offset: 3px; }

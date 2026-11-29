@@ -43,52 +43,9 @@
     bind(h) { this.handler = h || null; document.body.dataset.bound = (h && h.confirm) ? "1" : "0"; },
     clear() { this.handler = null; document.body.dataset.bound = "0"; },
 
-    // Every connected device the browser calls a gamepad. That list often holds
-    // things that are NOT the controller in your hands (a headset dongle, a
-    // wheel, a virtual device), and they can sit in front of the real one.
-    pads() {
-      if (!navigator.getGamepads) return [];
-      const raw = navigator.getGamepads(), out = [];
-      for (let i = 0; i < raw.length; i++) if (raw[i] && raw[i].connected !== false) out.push(raw[i]);
-      return out;
-    },
-    _rest: {},                 // per device: how it looked when first seen (its resting state)
-    _use: -1,                  // index of the device being played
-    // Is this device being touched? Judged against its resting state, so a
-    // throttle parked at -1 or a button that reads "held" forever doesn't count.
-    _moved(p) {
-      let r = this._rest[p.index];
-      if (!r || r.id !== p.id) {
-        r = this._rest[p.index] = {
-          id: p.id,
-          axes: Array.prototype.slice.call(p.axes),
-          down: Array.prototype.map.call(p.buttons, (b) => !!(b && b.pressed))
-        };
-        return false;
-      }
-      for (let i = 0; i < p.buttons.length; i++) if (!!(p.buttons[i] && p.buttons[i].pressed) !== !!r.down[i]) return true;
-      for (let i = 0; i < p.axes.length; i++) if (Math.abs(p.axes[i] - (r.axes[i] || 0)) > 0.5) return true;
-      return false;
-    },
-    // The pad in play: whichever one was touched last (a standard-layout pad
-    // wins a tie, and is the default before anything has been touched).
-    pad() {
-      const list = this.pads();
-      if (!list.length) { this._use = -1; return null; }
-      let cur = null, live = null;
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i], moved = this._moved(p);
-        if (p.index === this._use) { cur = p; if (moved) return p; }
-        if (moved && (!live || (p.mapping === "standard" && live.mapping !== "standard"))) live = p;
-      }
-      if (live) cur = live;
-      if (!cur) {
-        cur = list[0];
-        for (let i = 0; i < list.length; i++) if (list[i].mapping === "standard") { cur = list[i]; break; }
-      }
-      this._use = cur.index;
-      return cur;
-    },
+    // Which controller is in play is PadKit's job (js/padkit.js): it picks the
+    // pad that was touched last, out of everything the browser lists.
+    pad() { return window.PadKit ? PadKit.pad() : null; },
 
     setMode(m) {
       if (this.mode === m) return;
@@ -125,6 +82,13 @@
     frame(now) {
       const dt = Math.min(0.05, (now - this._last) / 1000) || 0;
       this._last = now;
+      // The controller check is open: the pad is being tested, not played. Hold
+      // every button as "already down" so nothing fires the moment it closes.
+      if (window.PadKit && PadKit.isOpen) {
+        this._btn = { a: true, b: true, start: true, rt: true };
+        requestAnimationFrame((t) => this.frame(t));
+        return;
+      }
 
       // ---- read the pad ----
       const p = this.pad();

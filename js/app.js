@@ -29,6 +29,9 @@
     }
   };
   Input.init();
+  // Controller status pill + check modal (shared across the Slate games).
+  PadKit.mount();
+  document.getElementById("btn-pad").addEventListener("click", (e) => { e.currentTarget.blur(); PadKit.open(); });
   // Touch / mouse: the one Lock in button commits whatever game is on screen.
   document.getElementById("btn-lock").addEventListener("click", () => { if (Input.handler) Input.confirm(true); });
   document.getElementById("home-best").textContent = Engine.best;
