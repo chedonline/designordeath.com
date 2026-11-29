@@ -18,6 +18,9 @@
                                                 //   top-right, bottom-left, bottom-right
           PadKit.mount({ shield: true });       // older game that reads navigator.getGamepads()
                                                 //   itself: it sees no pads while the check is open
+          PadKit.mount({ viewOpens: false });   // a game that already uses the View button:
+                                                //   View only CLOSES the check; open it from
+                                                //   the pill or your pause menu (PadKit.open())
           if (PadKit.isOpen) { skip game input this frame }
 
    Canonical copy: projects/_slate/padkit/padkit.js. Edit there, copy out.
@@ -81,7 +84,7 @@
     _rest: {},                 // per device: how it looked when first seen (its resting state)
     _use: -1,                  // index of the device being played
     _pill: null, _veil: null, _body: null,
-    _say: "", _sayUntil: 0, _had: false, _view: false, _html: "",
+    _say: "", _sayUntil: 0, _had: false, _view: false, _html: "", _viewOpens: true, _wait: false,
 
     supported() { return !!navigator.getGamepads; },
 
@@ -141,12 +144,24 @@
     mount(opts) {
       if (this._veil) return this;
       opts = opts || {};
+      this._viewOpens = opts.viewOpens !== false;
       // shield: a game that polls navigator.getGamepads() on its own gets an empty
       // list while the check is open, so testing a button never plays the game.
       if (opts.shield && navigator.getGamepads) {
         const real = navigator.getGamepads.bind(navigator);
         this._get = real;
-        navigator.getGamepads = () => (PadKit.isOpen ? [] : PadKit._get());
+        navigator.getGamepads = () => {
+          if (PadKit.isOpen) return [];
+          const list = PadKit._get();
+          if (PadKit._wait) {                    // just closed: wait until every button is let go,
+            for (let i = 0; i < list.length; i++) {   // so the closing press never reaches the game
+              const q = list[i];
+              if (q) for (let k = 0; k < q.buttons.length; k++) if (q.buttons[k] && q.buttons[k].pressed) return [];
+            }
+            PadKit._wait = false;
+          }
+          return list;
+        };
       }
       const style = document.createElement("style");
       style.textContent = CSS;
@@ -187,14 +202,14 @@
     },
 
     open() { if (!this._veil) this.mount(); this.isOpen = true; this._veil.classList.add("pk-open"); },
-    close() { this.isOpen = false; if (this._veil) this._veil.classList.remove("pk-open"); },
+    close() { this.isOpen = false; this._wait = true; if (this._veil) this._veil.classList.remove("pk-open"); },
     toggle() { if (this.isOpen) this.close(); else this.open(); },
 
     _tick() {
       const p = this.pad(), now = performance.now();
       // the View button toggles the check from the couch (standard pads only)
       const view = !!(p && p.mapping === "standard" && p.buttons[VIEW] && p.buttons[VIEW].pressed);
-      if (view && !this._view) this.toggle();
+      if (view && !this._view) { if (this.isOpen) this.close(); else if (this._viewOpens) this.open(); }
       this._view = view;
 
       document.body.dataset.pkPad = p ? "1" : "0";
