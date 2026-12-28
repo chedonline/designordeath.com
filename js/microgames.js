@@ -1,9 +1,14 @@
 /* DESIGN OR DEATH — microgame registry.
    Each microgame is a factory:  create(stage, ctx) -> { destroy() }
      stage : the #stage DOM element to render into
-     ctx   : { difficulty, rng, content, onDrag, win(), lose() }
-   The ENGINE owns the clock. A microgame renders + wires input, then calls
-   ctx.win() or ctx.lose() exactly once (extra calls are ignored by the engine).
+     ctx   : { difficulty, rng, content, onDrag, judge(r, note), score(n, note), win(), lose() }
+   The ENGINE owns the clock. A microgame renders + wires input, then settles
+   exactly once (extra calls are ignored by the engine):
+     judge(r, note)  how far off the player was, as a share of what the game
+                     allows: 0 is perfect, 1 is the edge of a pass, more is a miss
+     score(n, note)  an eye score out of 100, for games you can't be "close" in
+     win() / lose()  plain 100 or 0
+   `note` is the short reading shown to the player ("3 px off").
    Adding a new microgame = one more entry in MICROGAMES, zero engine changes.
 
    Design spec (Charles, 2026-07-13): no visible target/guide where possible —
@@ -23,6 +28,7 @@
   const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
   const sign = (rng) => (rng() < 0.5 ? -1 : 1);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const pxOff = (v) => (v < 1 ? "under 1 px off" : Math.round(v) + " px off");
   // Hint wording follows whatever the player last touched.
   const how = (ctx, pointer, pad, keys) =>
     ctx.input === "pad" ? pad : ctx.input === "keys" ? keys : pointer;
@@ -202,9 +208,10 @@
           move(i, dx, dy) { offs[i][0] = clamp(offs[i][0] + dx, -lim, lim); offs[i][1] = clamp(offs[i][1] + dy, -lim, lim); show(i); },
           reset() { offs.forEach((o, i) => { o[0] = start[i][0]; o[1] = start[i][1]; show(i); }); },
           finish() {
-            const ok = offs.map(o => Math.hypot(o[0], o[1]) <= tol);
+            const miss = offs.map(o => Math.hypot(o[0], o[1])), worst = Math.max(miss[0], miss[1]);
+            const ok = miss.map(m => m <= tol);
             targets.forEach((t, i) => { t.style.transform = "translate(0px,0px)"; t.classList.add(ok[i] ? "kern-good" : "kern-fix"); });
-            if (ok[0] && ok[1]) ctx.win(); else ctx.lose();
+            ctx.judge(worst / tol, pxOff(worst));
           }
         });
       }
@@ -254,8 +261,9 @@
           reset() { offs[0] = start[0]; offs[1] = start[1]; show(0); show(1); },
           finish() {
             const ok = offs.map(o => Math.abs(o) <= tol);
+            const worst = Math.max(Math.abs(offs[0]), Math.abs(offs[1]));
             strays.forEach((s, i) => { s.style.transform = "translate(0px,0px)"; s.classList.add(ok[i] ? "align-good" : "align-fix"); });
-            if (ok[0] && ok[1]) ctx.win(); else ctx.lose();
+            ctx.judge(worst / tol, pxOff(worst));
           }
         });
       }
@@ -335,13 +343,14 @@
           },
           reset() { ox = start[0]; oy = start[1]; mx = start[2]; my = start[3]; place(); },
           finish() {
-            const won = Math.hypot(ox, oy) <= tol && Math.hypot(mx + cen[0], my + cen[1]) <= tolIn;
+            const offOut = Math.hypot(ox, oy), offIn = Math.hypot(mx + cen[0], my + cen[1]);
+            const rOut = offOut / tol, rIn = offIn / tolIn, won = rOut <= 1 && rIn <= 1;
             ox = 0; oy = 0; mx = -cen[0]; my = -cen[1];        // teach: snap both to true center
             badge.classList.add(won ? "center-good" : "center-fix");
             mark.classList.add("center-fix");
             place();
             cross.classList.add("show");
-            if (won) ctx.win(); else ctx.lose();
+            ctx.judge(Math.max(rOut, rIn), rIn > rOut ? "arrow " + pxOff(offIn) : "badge " + pxOff(offOut));
           }
         });
         return {
@@ -368,6 +377,12 @@
                                      : Math.round(rand(ctx.rng, wrongLo, wrongHi));
           chips.push({ h, s, l });
         }
+        // Lightness alone doesn't decide what reads: a mid blue can beat a dark
+        // yellow. Judge by real contrast with the white type, and deepen the
+        // answer until it clearly leads.
+        const contrast = (c) => 1.05 / (hslLum(c.h, c.s, c.l) + 0.05);
+        const rival = Math.max.apply(null, chips.filter((c, i) => i !== correctIdx).map(contrast));
+        while (chips[correctIdx].l > 3 && contrast(chips[correctIdx]) < rival * 1.3) chips[correctIdx].l--;
 
         const wrap = el("div", "pick-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
@@ -375,14 +390,15 @@
           "move to the one you can actually read · Ⓐ",
           "arrows to the one you can actually read · Enter")));
         const row = el("div", "pick-row");
-        let answered = false, focus = -1;
+        let answered = false, focus = -1, touched = false;
         function choose(i) {
           if (answered) return; answered = true;
           const won = i === correctIdx;
           setFocus(-1);
           row.children[correctIdx].classList.add("pick-answer");
           if (!won) row.children[i].classList.add("pick-wrong");
-          if (won) ctx.win(); else ctx.lose();
+          const got = contrast(chips[i]), best = contrast(chips[correctIdx]);
+          ctx.score(won ? 100 : Math.round(60 * got / best), got.toFixed(1) + " : 1 contrast");
         }
         function setFocus(i) {
           focus = i;
@@ -392,7 +408,7 @@
           const chip = el("button", "pick-chip", "Aa");
           chip.tabIndex = -1;
           chip.style.background = "hsl(" + c.h + "," + c.s + "%," + c.l + "%)";
-          chip.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) setFocus(i); });
+          chip.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) { touched = true; setFocus(i); } });
           row.appendChild(chip);
         });
         wrap.appendChild(row);
@@ -401,12 +417,13 @@
         ctx.controls({
           step(dx, dy) {
             if (answered) return;
+            touched = true;
             const d = dx || dy;
             setFocus(focus < 0 ? 0 : (focus + d + n) % n);
           },
           confirm() { if (focus >= 0) choose(focus); }
         });
-        return { destroy() {} };
+        return { destroy() {}, timeUp() { if (touched && focus >= 0) choose(focus); } };
       }
     },
 
@@ -431,14 +448,14 @@
         const grid = el("div", "odd-grid");
         grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
         grid.style.maxWidth = Math.min(340, cols * 78) + "px";
-        let answered = false, focus = -1;
+        let answered = false, focus = -1, touched = false;
         function choose(i) {
           if (answered) return; answered = true;
           const won = i === oddIdx;
           setFocus(-1);
           grid.children[oddIdx].classList.add("odd-answer");
           if (!won) grid.children[i].classList.add("odd-wrong");
-          if (won) ctx.win(); else ctx.lose();
+          ctx.score(won ? 100 : 0, won ? delta + "° of hue apart" : "that one matched");
         }
         function setFocus(i) {
           focus = i;
@@ -448,7 +465,7 @@
           const t = el("button", "odd-tile");
           t.tabIndex = -1;
           t.style.background = "hsl(" + (i === oddIdx ? oddH : baseH) + "," + s + "%," + l + "%)";
-          t.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) setFocus(i); });
+          t.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) { touched = true; setFocus(i); } });
           grid.appendChild(t);
         }
         wrap.appendChild(grid);
@@ -458,6 +475,7 @@
         ctx.controls({
           step(dx, dy) {
             if (answered) return;
+            touched = true;
             if (focus < 0) { setFocus(mid); return; }
             const c = clamp(focus % cols + dx, 0, cols - 1);
             const r = clamp(Math.floor(focus / cols) + dy, 0, cols - 1);
@@ -465,7 +483,7 @@
           },
           confirm() { if (focus >= 0) choose(focus); }
         });
-        return { destroy() {} };
+        return { destroy() {}, timeUp() { if (touched && focus >= 0) choose(focus); } };
       }
     }
 
@@ -570,19 +588,32 @@
         if (duo) wheel.dataset.sol2 = Math.round(sx[1].x) + "," + Math.round(sx[1].y);
         wheel.dataset.solv = targetV.toFixed(3);
 
-        const hit = (c, so) => hueDiff(c.h, so.h) <= hTol && Math.abs(c.s - so.s) <= sTol;
+        // every way to be off, as a share of what's allowed; the worst one is judged
+        const miss = (c, so) => {
+          const dh = hueDiff(c.h, so.h), ds = Math.abs(c.s - so.s);
+          return [[dh / hTol, "hue " + Math.round(dh) + "° off"],
+                  [ds / sTol, "saturation " + Math.round(ds * 100) + "% off"]];
+        };
+        const worstOf = (list) => list.reduce((a, b) => (b[0] > a[0] ? b : a));
         function finish() {
           if (settled) return; settled = true;
-          const won = duo
-            ? (hit(cur[0], sols[0]) && hit(cur[1], sols[1])) || (hit(cur[0], sols[1]) && hit(cur[1], sols[0]))
-            : hit(cur[0], sols[0]) && Math.abs(v - targetV) <= vTol;
+          let off;
+          if (duo) {                                           // either picker may take either partner
+            const one = worstOf(miss(cur[0], sols[0]).concat(miss(cur[1], sols[1])));
+            const two = worstOf(miss(cur[0], sols[1]).concat(miss(cur[1], sols[0])));
+            off = one[0] <= two[0] ? one : two;
+          } else {
+            const dv = Math.abs(v - targetV);
+            off = worstOf(miss(cur[0], sols[0]).concat([[dv / vTol, "brightness " + Math.round(dv * 100) + "% off"]]));
+          }
+          const won = off[0] <= 1;
           markers.forEach((m, i) => {                          // reveal the true answers
             m.style.transform = "translate(-50%,-50%) translate(" + sx[i].x + "px," + sx[i].y + "px)";
             m.classList.add("show");
           });
           if (vMark) { vMark.style.top = vPos(targetV); vMark.classList.add("show"); }
           pickers.forEach(p => p.classList.add(won ? "color-good" : "color-bad"));
-          if (won) ctx.win(); else ctx.lose();
+          ctx.judge(off[0], off[1]);
         }
         const setV = (dv) => { if (settled || !dv) return; touched = true; v = clamp(v + dv, VMIN, 1); draw(); };
 
@@ -741,12 +772,13 @@
         move(i, dx, dy) { level[i] = clamp(level[i] - dy / H, 0, 1); show(); },
         reset() { level[0] = 0; level[1] = 0; show(); },
         finish() {
-          const ok = level.map((l, i) => Math.abs(l - want[i]) <= tol);
+          const worst = Math.max(Math.abs(level[0] - want[0]), Math.abs(level[1] - want[1]));
           bars.forEach((b, i) => {
             b.lastChild.style.bottom = (want[i] * 100) + "%";
             b.lastChild.classList.add("show");
           });
-          if (ok[0] && ok[1]) { wrap.classList.add("mix-good"); ctx.win(); } else ctx.lose();
+          if (worst <= tol) wrap.classList.add("mix-good");
+          ctx.judge(worst / tol, "light " + Math.round(worst * 100) + "% off");
         }
       });
     }
@@ -876,8 +908,8 @@
       function finish() {
         if (settled) return; settled = true;
         const c = cutOf(A, B);
-        const f = frac(c, c.t), pctA = Math.round(f * 100);
-        const won = Math.abs(f - 0.5) * 100 <= tol;
+        const f = frac(c, c.t), off = Math.abs(f - 0.5) * 100;
+        const won = off <= tol;
         // the cut: two real pieces drift apart, and the split is read out
         shape.remove();
         [[true, -1], [false, 1]].forEach(side => {
@@ -893,8 +925,7 @@
         else { const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, c, halfAt(c)); svg.appendChild(truth); }
         blade.style.opacity = "0";
         handA.remove(); handB.remove();
-        hint.textContent = pctA + " : " + (100 - pctA);
-        if (won) ctx.win(); else ctx.lose();
+        ctx.judge(off / tol, (f * 100).toFixed(1) + " : " + (100 - f * 100).toFixed(1));
       }
 
       // pointer: each finger (or the mouse) takes the nearest end; away from both
@@ -995,8 +1026,7 @@
         const won = off <= tol;
         frame.classList.add(won ? "str-good" : "str-fix");
         yl = yr = (yl + yr) / 2; show();                       // teach: this is level
-        hint.textContent = off.toFixed(1) + "° off";
-        if (won) ctx.win(); else ctx.lose();
+        ctx.judge(off / tol, off.toFixed(1) + "° off");
       }
 
       // pointer: grab whichever half you pressed, move that end
@@ -1080,8 +1110,9 @@
         reset() { offs[0] = start[0]; offs[1] = start[1]; show(0); show(1); },
         finish() {
           const ok = offs.map(o => Math.abs(o) <= tol);
+          const worst = Math.max(Math.abs(offs[0]), Math.abs(offs[1]));
           loose.forEach((n, i) => { n.style.transform = "translateY(0px)"; n.classList.add(ok[i] ? "lead-good" : "lead-fix"); });
-          if (ok[0] && ok[1]) ctx.win(); else ctx.lose();
+          ctx.judge(worst / tol, pxOff(worst));
         }
       });
     }

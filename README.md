@@ -8,11 +8,14 @@ Refined design-nerd aesthetic. No build, no server, no dependencies — pure HTM
 
 Double-click `index.html`. It runs from `file://` — data loads as a plain script, so no server is needed. (For a clean localhost run: `python -m http.server 8000` then open `http://localhost:8000`.)
 
-## M1 scope (current)
+## Two modes
 
-- The **microgame engine**: `js/engine.js` — round loop, countdown, scoring, `onDrag` helper, state machine (`idle → intro → playing → resolving → dead`).
-- **One microgame — KERN!** (`js/microgames.js`): drag the loose letter to fix the spacing. Teach-on-miss snaps it correct.
-- **Gauntlet mode**: endless, 3 lives, speed ramps each round, difficulty tier every 5 rounds. Best score persists in localStorage (`dod_best_gauntlet`).
+- **Daily Death**: nine games, the same run for everyone on that calendar date, one try. Three rows of rising difficulty, a 3 × 3 result, a streak, and a spoiler-free text to share. Fewer than three misses and you're alive.
+- **Endless**: random games, 3 lives, a difficulty tier every 5 rounds. Best score in localStorage (`dod_best_gauntlet`).
+
+Both show an **eye score** after every game: how close you were, out of 100. 70 is the edge of a pass, 90 and up is spot on.
+
+Daily results live in localStorage (`dod_daily`), saved after each game, so leaving halfway keeps your place.
 
 ## Structure
 
@@ -21,6 +24,7 @@ index.html          3 screens (home / play / over) + script order
 css/style.css        refined dark theme + juice
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
 js/engine.js         Engine state machine (owns the clock + scoring)
+js/daily.js          Daily Death: the day's run, saved results, streak, share text
 js/ui.js             screens, HUD, command flash, countdown, sound
 js/app.js            boot(): feature check → wire UI → seed home
 data/content.js      DOD_CONTENT — per-microgame content pools
@@ -35,13 +39,14 @@ mygame: {
   id: "mygame",
   command: "SNAP!",
   create(stage, ctx) {
-    // render into `stage`; call ctx.win() or ctx.lose() once.
-    // ctx = { difficulty, rng, content, onDrag, win, lose }
+    // render into `stage`; settle once with ctx.judge(r, note):
+    // r = how far off, as a share of what you allow (0 perfect, 1 edge of a pass).
+    // ctx = { difficulty, rng, content, onDrag, judge, score, win, lose }
     return { destroy() { /* cleanup listeners */ } };
   }
 }
 ```
-The engine handles the timer, scoring, lives, and juice automatically.
+The engine handles the timer, scoring, lives, and juice automatically. Endless picks it up at once. To put it in Daily Death, append a row to `POOLS` in `js/daily.js` starting on a future day; never edit an older row, or past days change. Use only `ctx.rng` for chance.
 
 ## Deploy
 
@@ -50,4 +55,4 @@ Push to `main` → GitHub Pages (repo `chedonline/designordeath.com`). `CNAME` p
 
 ## Roadmap (M2+)
 
-More microgames (TAP!, PICK!, ALIGN!, CENTER!, MATCH!, REAL?, ODD ONE!, TYPE!, STRAIGHTEN!) · **Daily Death** seeded run + emoji-grid share · boss/themed sets.
+More microgames (TAP!, MATCH!, REAL?, TYPE!) · boss/themed sets.

@@ -13,7 +13,7 @@
      nudge2(dx, dy)    the RIGHT stick, for two-handed games. A game without
      stick2(x, y, on)  nudge2 gets the right stick as a fine-adjust (1/3 speed).
 
-   With no game bound, confirm/back go to Input.menu (set in app.js).
+   With no game bound, confirm/back/step go to Input.menu (set in app.js).
    Pointer play is untouched: this only adds a second way in. */
 (function () {
   "use strict";
@@ -31,7 +31,7 @@
   const Input = {
     mode: "pointer",           // pointer | pad | keys — the last thing touched
     handler: null,             // the bound microgame's handlers
-    menu: null,                // { confirm(), back() } for the home / over screens
+    menu: null,                // { confirm(), back(), step(dx, dy) } for the screens around the game
     _keys: {}, _shift: false,
     twin: false,               // a standard pad is connected: right stick + triggers are usable
     _btn: { a: false, b: false, start: false, rt: false },
@@ -175,6 +175,7 @@
       }
 
       // ---- step: discrete moves with repeat (d-pad, arrows, or a stick flick) ----
+      const nav = h || this.menu;
       let nx = dx, ny = dy;
       if (!nx && !ny && sm > 0.55) {
         if (Math.abs(sx) > Math.abs(sy)) nx = sx > 0 ? 1 : -1; else ny = sy > 0 ? 1 : -1;
@@ -183,10 +184,10 @@
       if (nx || ny) {
         if (navKey !== this._nav.key) {
           this._nav.key = navKey; this._nav.next = now + NAV_DELAY;
-          if (h && h.step) h.step(nx, ny);
+          if (nav && nav.step) nav.step(nx, ny);
         } else if (now >= this._nav.next) {
           this._nav.next = now + NAV_RATE;
-          if (h && h.step) h.step(nx, ny);
+          if (nav && nav.step) nav.step(nx, ny);
         }
       } else this._nav.key = "";
 

@@ -1,20 +1,12 @@
 /* DESIGN OR DEATH — engine.
    Object-literal module + a single `state` string, mirroring citydrawer's
    CityMap. The engine runs the round loop, owns the countdown, scores, and
-   drives the UI. Seeded RNG / localStorage helpers reused from rapscore. */
+   drives the UI. Two modes: the endless gauntlet, and Daily Death, whose games
+   and seeds come from daily.js. */
 (function () {
   "use strict";
 
   // ---------- reused utils (rapscore/js/app.js) ----------
-  function mulberry32(seed) {
-    return function () {
-      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
   const store = {
     get(key, fallback) {
       try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
@@ -59,8 +51,16 @@
   // game. You take your time, and you LOCK IN when you are sure.
   const BASE_MS = 30000, STEP_MS = 0, FLOOR_MS = 30000;  // countdown per round
   const INTRO_MS = 700;                                  // command flash
-  const RESOLVE_MS = 560;                                // juice / teach hold
+  const RESOLVE_MS = { gauntlet: 1000, daily: 1700 };    // read the verdict, see the right answer
   const SPEED_MAX = 50, COMBO_BONUS = 10, BASE_POINTS = 100;
+
+  // Eye score out of 100. r = how far off, as a share of what the game allows:
+  // 0 is perfect, 1 is the edge of a pass and always worth exactly Daily.PASS.
+  function eyeScore(r) {
+    const pass = Daily.PASS;
+    return r <= 1 ? Math.round(100 - (100 - pass) * r)
+      : Math.min(pass - 1, Math.round(pass * Math.exp(-(r - 1) / 1.5)));
+  }
 
   const Engine = {
     state: "idle",            // idle | intro | playing | resolving | dead
@@ -69,7 +69,8 @@
     score: 0, combo: 0, round: 0, best: 0,
     rng: Math.random,
     current: null,
-    _resolved: false, _raf: null, _deadline: 0, _duration: 0,
+    day: 0, games: null,      // Daily Death: which day, and its nine games
+    _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
 
     init() { this.best = store.get("dod_best_gauntlet", 0); },
 
@@ -78,25 +79,60 @@
       this.lives = START_LIVES;
       this.score = 0; this.combo = 0; this.round = 0;
       this._resolved = false;
-      this.rng = Math.random;                 // Daily mode will seed this (M2)
+      this.rng = Math.random;
+      if (this.mode === "daily") {
+        this.day = Daily.today();
+        if (Daily.isDone(this.day)) { UI.showResult(this.day); return; }
+        this.games = Daily.run(this.day);
+        const rec = Daily.get(this.day);
+        this.round = rec ? rec.r.length : 0;             // left halfway: carry on from there
+      }
       UI.showPlay();
       UI.updateHUD(this);
       this.next();
     },
 
-    difficulty() { return 1 + Math.floor(this.round / 5); },
+    difficulty() {
+      return this.mode === "daily" ? this.games[this.round - 1].difficulty : 1 + Math.floor(this.round / 5);
+    },
+
+    // Leave mid-run. A daily run keeps every game already locked in.
+    quit() {
+      clearTimeout(this._wait);
+      this.stopTimer();
+      this.unmount();
+      Input.clear();
+      this.state = "idle";
+      UI.showHome(this);
+    },
+
+    unmount() {
+      if (this.current && this.current.api) {
+        try { this.current.api.destroy(); } catch (_) {}
+        this.current.api = null;
+      }
+    },
 
     next() {
       this.round++;
       this._resolved = false;
       Input.clear();
-      const ids = Object.keys(MICROGAMES);
-      const id = ids[Math.floor(this.rng() * ids.length)];
+      let id;
+      if (this.mode === "daily") {
+        const g = this.games[this.round - 1];
+        id = g.id;
+        this.rng = Daily.rng(g);
+      } else {
+        const ids = Object.keys(MICROGAMES);
+        id = ids[Math.floor(this.rng() * ids.length)];
+      }
       this.current = { id: id, game: MICROGAMES[id], api: null };
       this.state = "intro";
+      UI.updateHUD(this);
+      UI.clearVerdict();
       UI.clearStage();
       UI.showCommand(this.current.game.command, INTRO_MS);
-      setTimeout(() => this.mountGame(), INTRO_MS);
+      this._wait = setTimeout(() => this.mountGame(), INTRO_MS);
     },
 
     mountGame() {
@@ -110,8 +146,10 @@
         input: Input.mode,                       // pointer | pad | keys (for hint wording)
         twin: Input.twin,                        // a two-stick pad is plugged in
         controls: (h) => Input.bind(h),          // controller / keyboard handlers
-        win: () => this.onResult(true),
-        lose: () => this.onResult(false)
+        judge: (r, note) => this.onResult(eyeScore(r), note),
+        score: (n, note) => this.onResult(n, note),
+        win: () => this.onResult(100),
+        lose: () => this.onResult(0)
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
       this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
@@ -120,7 +158,13 @@
 
     startTimer(ms) {
       this._deadline = performance.now() + ms;
+      let last = performance.now();
       const tick = () => {
+        // The clock stops while the tab is away or the controller check is open:
+        // a phone call shouldn't cost anyone their one run of the day.
+        const now = performance.now(), gap = now - last;
+        last = now;
+        if (gap > 1000 || (window.PadKit && PadKit.isOpen)) this._deadline += gap;
         const remain = this._deadline - performance.now();
         UI.setCountdown(Math.max(0, remain / ms));
         if (remain <= 0) {
@@ -128,7 +172,7 @@
           // with api.timeUp). If it doesn't call win(), this is a miss.
           const api = this.current && this.current.api;
           if (api && api.timeUp) { try { api.timeUp(); } catch (_) {} }
-          this.onResult(false);
+          this.onResult(0, "the clock ran out");
           return;
         }
         this._raf = requestAnimationFrame(tick);
@@ -141,14 +185,18 @@
       this._raf = null;
     },
 
-    onResult(win) {
+    onResult(eye, note) {
       if (this._resolved || this.state !== "playing") return;
+      const daily = this.mode === "daily", win = eye >= Daily.PASS;
       this._resolved = true;
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
       Input.clear();
-      Input.rumble(win ? "win" : (this.lives <= 1 ? "dead" : "lose"));
+      Input.rumble(win ? "win" : (!daily && this.lives <= 1 ? "dead" : "lose"));
+
+      if (daily) Daily.record(this.day, this.current.id, eye, note);
+      UI.showVerdict(eye, note);
 
       if (win) {
         this.combo++;
@@ -160,19 +208,21 @@
         UI.sound("win");
       } else {
         this.combo = 0;
-        this.lives--;
+        if (!daily) this.lives--;
         UI.flash(false);
         UI.sound("lose");
       }
       UI.updateHUD(this);
 
-      setTimeout(() => {
-        if (this.current && this.current.api) {
-          try { this.current.api.destroy(); } catch (_) {}
+      this._wait = setTimeout(() => {
+        this.unmount();
+        if (daily && this.round >= this.games.length) {
+          this.state = "idle";
+          UI.showResult(this.day);
         }
-        if (this.lives <= 0) this.die();
+        else if (this.lives <= 0) this.die();
         else this.next();
-      }, RESOLVE_MS);
+      }, RESOLVE_MS[this.mode]);
     },
 
     die() {
