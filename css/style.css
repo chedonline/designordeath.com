@@ -61,7 +61,7 @@ body {
   border-radius: 4px;
 }
 
-.tagline { color: var(--muted); font-size: 15px; max-width: 30ch; line-height: 1.5; }
+.tagline { color: var(--muted); font-size: 15px; max-width: 30ch; line-height: 1.5; text-wrap: balance; }
 
 .btn {
   border: 1px solid var(--line);
@@ -85,7 +85,7 @@ body {
 .home-best span, .over-best span { color: var(--ink); font-weight: 700; }
 .over-score { font-size: 20px; color: var(--muted); }
 .over-score strong { color: var(--ink); font-size: 30px; }
-.home-how { color: var(--line); color: #55555c; font-size: 12.5px; max-width: 34ch; line-height: 1.5; margin-top: 6px; }
+.home-how { color: var(--muted); font-size: 12.5px; max-width: 34ch; line-height: 1.5; margin-top: 6px; }
 
 .mute {
   position: fixed; top: 14px; right: 16px;
@@ -95,7 +95,63 @@ body {
 }
 .mute.off { color: var(--line); }
 
+/* ---------- home: the two modes ---------- */
+.mode { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.mode .btn { width: min(280px, 100%); padding-left: 16px; padding-right: 16px; }
+.mode-line { text-wrap: balance; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.credit { padding-top: 20px; text-align: center; color: var(--muted); font-size: 12.5px; }
+.credit a { color: inherit; text-underline-offset: 3px; }
+.credit a:hover { color: var(--ink); }
+body[data-input="pad"] .home-inner :focus, .home-inner :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* short phones: clear the controller pill, tighten the gaps */
+@media (max-height: 640px) {
+  #screen-home, #screen-result { padding-top: 42px; }
+  .home-inner { gap: 12px; }
+}
+
+/* ---------- closeness: one colour per tier, everywhere ---------- */
+[data-tier="spot"] { --tier: var(--good); }
+[data-tier="good"] { --tier: #e2b93b; }
+[data-tier="close"] { --tier: var(--accent); }
+[data-tier="off"] { --tier: #6e3033; }
+
+.verdict { display: flex; align-items: baseline; gap: 10px; font-size: 15px; visibility: hidden; }
+.verdict b { font-size: 34px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+  color: var(--tier); }
+.verdict[data-tier="off"] b { color: var(--accent); }
+.verdict span { color: var(--muted); }
+.judged .verdict { visibility: visible; }
+.judged .lock, .judged .mg-hint { visibility: hidden !important; }
+
+/* ---------- Daily Death result ---------- */
+#screen-result { height: 100dvh; overflow-y: auto; }
+.result { gap: 14px; width: 100%; }
+.wm-alive { color: var(--bg); background: var(--good); padding: 0 0.12em; border-radius: 4px; }
+.result-day { color: var(--muted); font-size: 14px; }
+.result-eye { color: var(--muted); font-size: 16px; font-variant-numeric: tabular-nums; }
+.result-eye strong { color: var(--ink); font-size: 34px; letter-spacing: -0.03em; margin-left: 4px; }
+.result-grid { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  width: min(100%, 372px); margin: 4px 0; }
+.cell { display: flex; flex-direction: column; gap: 2px; padding: 9px 4px 10px; background: var(--panel);
+  border-radius: 6px; border-top: 4px solid var(--tier); font-variant-numeric: tabular-nums; }
+.cell span { font-size: 12px; font-weight: 600; }
+.cell b { font-size: 24px; line-height: 1.1; letter-spacing: -0.03em; }
+.cell small { color: var(--muted); font-size: 11px; line-height: 1.25; }
+.share-box { width: min(100%, 372px); background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; padding: 10px; font: inherit; font-size: 14px; resize: none; }
+.result-links { display: flex; gap: 18px; }
+.result-links .link { margin-top: 0; }
+
 /* ---------- play: HUD ---------- */
+.hud-left { display: flex; align-items: center; gap: 10px; }
+.quit { width: 34px; height: 34px; margin-left: -10px; border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.quit:hover { color: var(--ink); }
+.pip { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px;
+  background: var(--tier, var(--line)); vertical-align: middle; }
+.pip[data-now] { background: var(--ink); }
+
 .hud {
   display: flex;
   align-items: center;
@@ -204,7 +260,9 @@ body[data-pad="1"] .pad-only { display: block; }
 .mg-focus { outline: 2px solid var(--ink); outline-offset: 3px; }
 .mg-idle { opacity: 0.4; }
 /* Lock in: the one commit button for touch / mouse play (pads use RT or A, keys Enter) */
-.lock { align-self: center; margin: 0 auto 16px; visibility: hidden; }
+.dock { display: grid; justify-items: center; align-items: center; margin-bottom: 16px; }
+.dock > * { grid-area: 1 / 1; }
+.lock { visibility: hidden; }
 body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 
 /* ---------- MIX! (two lights, one per hand) ---------- */

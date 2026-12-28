@@ -16,16 +16,25 @@
   UI.init();
   Engine.init();
 
-  // Controller / keyboard: A (or Enter) presses the visible screen's main
-  // button, B (or Esc) goes home from the game-over screen.
+  // Controller / keyboard: up / down walks the visible screen's buttons, A (or
+  // Enter) presses the one in hand, or the main one, and B (or Esc) goes home.
+  const here = (sel) => Array.from(document.querySelectorAll(".screen:not(.hidden) .home-inner " + sel))
+    .filter(n => n.offsetParent);
   Input.menu = {
     confirm() {
-      const b = document.querySelector(".screen:not(.hidden) .home-inner .btn-primary");
+      const held = here("button").indexOf(document.activeElement) >= 0 ? document.activeElement : null;
+      const b = held || here(".btn-primary")[0];
       if (b) b.click();
     },
     back() {
-      const over = document.getElementById("screen-over");
-      if (!over.classList.contains("hidden")) document.getElementById("btn-home").click();
+      if (Engine.state === "idle" || Engine.state === "dead") UI.showHome(Engine);
+    },
+    step(dx, dy) {
+      const all = here("button");
+      if (!all.length) return;
+      let i = all.indexOf(document.activeElement);
+      if (i < 0) i = all.indexOf(here(".btn-primary")[0]);
+      all[(i + (dx + dy > 0 ? 1 : -1) + all.length) % all.length].focus();
     }
   };
   Input.init();
@@ -34,5 +43,5 @@
   document.getElementById("btn-pad").addEventListener("click", (e) => { e.currentTarget.blur(); PadKit.open(); });
   // Touch / mouse: the one Lock in button commits whatever game is on screen.
   document.getElementById("btn-lock").addEventListener("click", () => { if (Input.handler) Input.confirm(true); });
-  document.getElementById("home-best").textContent = Engine.best;
+  UI.showHome(Engine);
 })();

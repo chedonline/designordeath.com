@@ -1,0 +1,135 @@
+/* DESIGN OR DEATH — Daily Death.
+   One shared run a day: nine games, the same for everyone on that date. This
+   file decides what the day's run is, remembers results, and writes the text
+   people share. It draws nothing (ui.js) and runs no clock (engine.js).
+
+   A day is the player's own calendar date, counted from EPOCH (No. 1). Every
+   game in a run gets its own seed, so nothing about one game (or the size of
+   the screen it was played on) can change the next. */
+(function () {
+  "use strict";
+
+  const KEY = "dod_daily";
+  const EPOCH = Date.UTC(2026, 11, 28);          // No. 1
+  const ROUNDS = 9;                              // a 3 × 3 grid: one row per difficulty
+  const PASS = 70, SPOT_ON = 90, CLOSE = 40;     // eye score, out of 100
+  const MISSES_TO_DIE = 3;
+  const SITE = "https://designordeath.com";
+
+  // Which games a day can draw from. Adding a game: append a row that starts on
+  // a future day. Never edit an older row, or past days would change.
+  const POOLS = [
+    { from: 1, ids: ["kern", "align", "center", "pick", "odd", "color-complement",
+                     "color-triad", "mix", "halve", "straighten", "lead"] }
+  ];
+  // Choice games have no "how close", so the daily asks them harder.
+  const HARDER = { pick: 2, odd: 2 };
+
+  function mulberry32(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash(str) {                           // FNV-1a
+    let h = 0x811C9DC5;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193);
+    return h >>> 0;
+  }
+
+  // { "12": { ids: [...], r: [[score, note], ...] }, ... }
+  let days = {};
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY));
+      if (v && typeof v === "object" && !Array.isArray(v)) days = v;
+    } catch (e) { /* private mode: this visit only */ }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(days)); } catch (e) { /* private mode */ }
+  }
+
+  const Daily = {
+    ROUNDS: ROUNDS, PASS: PASS,
+
+    today() {
+      const d = new Date();
+      return Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1);
+    },
+    msToNext() {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d;
+    },
+
+    // The day's nine games, in order: [{ id, difficulty, seed }]
+    run(day) {
+      let pool = POOLS[0].ids;
+      POOLS.forEach(p => { if (day >= p.from) pool = p.ids; });
+      const ids = pool.slice(), rng = mulberry32(hash("daily-death-" + day));
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+      }
+      return ids.slice(0, ROUNDS).map((id, i) => ({
+        id: id,
+        difficulty: 1 + Math.floor(i / 3) + (HARDER[id] || 0),
+        seed: hash("daily-death-" + day + "-" + i + "-" + id)
+      }));
+    },
+    rng(game) { return mulberry32(game.seed); },
+
+    // Results so far for a day (null = not started)
+    get(day) { return days[day] || null; },
+    isDone(day) { return !!days[day] && days[day].r.length >= ROUNDS; },
+    record(day, id, score, note) {
+      const rec = days[day] || (days[day] = { ids: [], r: [] });
+      if (rec.r.length >= ROUNDS) return;
+      rec.ids.push(id);
+      rec.r.push([score, note || ""]);
+      save();
+    },
+
+    tier(score) { return score >= SPOT_ON ? "spot" : score >= PASS ? "good" : score >= CLOSE ? "close" : "off"; },
+    summary(day) {
+      const rec = days[day];
+      if (!rec || !rec.r.length) return null;
+      const s = rec.r.map(x => x[0]);
+      return {
+        day: day, ids: rec.ids, results: rec.r,
+        eye: Math.round(s.reduce((a, b) => a + b, 0) / s.length),
+        alive: s.filter(x => x < PASS).length < MISSES_TO_DIE
+      };
+    },
+
+    // Days in a row, ending today, or yesterday while today is still to play.
+    streak() {
+      let d = this.today(), n = 0;
+      if (!this.isDone(d)) d--;
+      while (this.isDone(d)) { n++; d--; }
+      return n;
+    },
+
+    // Scores only: which games came up is never given away.
+    shareText(day) {
+      const s = this.summary(day);
+      if (!s) return "";
+      const mark = { spot: "🟩", good: "🟨", close: "🟥", off: "💀" };
+      const cells = s.results.map(x => mark[this.tier(x[0])]);
+      const rows = [];
+      for (let i = 0; i < cells.length; i += 3) rows.push(cells.slice(i, i + 3).join(""));
+      const streak = day === this.today() ? this.streak() : 0;
+      return "Design or Death No. " + day + "\n"
+        + (s.alive ? "Alive" : "Dead") + " · Eye " + s.eye + "/100"
+        + (streak > 1 ? " · " + streak + " days in a row" : "") + "\n"
+        + rows.join("\n") + "\n" + SITE;
+    }
+  };
+
+  load();
+  // Another tab may have played: never overwrite it with an older copy.
+  window.addEventListener("storage", (e) => { if (e.key === KEY) load(); });
+
+  window.Daily = Daily;
+})();
