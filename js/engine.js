@@ -96,8 +96,17 @@
       return this.mode === "daily" ? this.games[this.round - 1].difficulty : 1 + Math.floor(this.round / 5);
     },
 
-    // Leave mid-run. A daily run keeps every game already locked in.
+    // The endless best. Daily Death keeps its own results (daily.js).
+    saveBest() {
+      if (this.mode !== "gauntlet" || this.score <= this.best) return;
+      this.best = this.score;
+      store.set("dod_best_gauntlet", this.best);
+    },
+
+    // Leave mid-run. A daily run keeps every game already locked in; an endless
+    // run keeps its score if it's a new best.
     quit() {
+      this.saveBest();
       clearTimeout(this._wait);
       this.stopTimer();
       this.unmount();
@@ -227,10 +236,7 @@
 
     die() {
       this.state = "dead";
-      if (this.score > this.best) {
-        this.best = this.score;
-        store.set("dod_best_gauntlet", this.best);
-      }
+      this.saveBest();
       UI.sound("dead");
       UI.showGameOver(this);
     }
