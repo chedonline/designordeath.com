@@ -24,7 +24,7 @@
       if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
       return this.ctx;
     },
-    blip(freq, dur, type, gain) {
+    blip(freq, dur, type, gain, wait) {
       const ac = this.ensure();
       if (!ac) return;
       const o = ac.createOscillator(), g = ac.createGain();
@@ -32,13 +32,17 @@
       o.frequency.value = freq;
       g.gain.value = 0.0001;
       o.connect(g); g.connect(ac.destination);
-      const t = ac.currentTime;
+      const t = ac.currentTime + (wait || 0);
+      g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(gain || 0.05, t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.12));
       o.start(t); o.stop(t + (dur || 0.12) + 0.02);
     },
     play(kind) {
       if (kind === "win") this.blip(660, 0.10, "sine", 0.045);
+      else if (kind === "spot") { this.blip(660, 0.10, "sine", 0.045); this.blip(990, 0.16, "sine", 0.04, 0.08); }
+      // so close: the winning note, then a slip just under it
+      else if (kind === "close") { this.blip(660, 0.09, "sine", 0.045); this.blip(587, 0.22, "sine", 0.045, 0.1); }
       else if (kind === "lose") this.blip(150, 0.16, "triangle", 0.06);
       else if (kind === "dead") { this.blip(120, 0.30, "sawtooth", 0.05); }
     },
@@ -150,11 +154,14 @@
       this.drawSkull(e.maxLives - e.lives);
     },
 
-    flash(win) {
-      const st = $("stage");
-      
-      if (!win) { st.classList.remove("shake"); void st.offsetWidth; st.classList.add("shake"); }
-      setTimeout(() => { st.classList.remove("shake"); }, 420);
+    // Four ways to land, by eye-score tier. A near miss leans once and settles;
+    // a wild one shakes.
+    react(tier) {
+      Sound.play({ spot: "spot", good: "win", close: "close", off: "lose" }[tier]);
+      const arena = $("stage").parentElement, cls = { close: "lean", off: "shake" }[tier];
+      if (!cls) return;
+      arena.classList.add(cls);
+      setTimeout(() => arena.classList.remove(cls), 520);
     },
 
     showGameOver(e) {

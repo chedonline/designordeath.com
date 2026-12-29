@@ -15,6 +15,10 @@ Double-click `index.html`. It runs from `file://` — data loads as a plain scri
 
 Both show an **eye score** after every game: how close you were, out of 100. 70 is the edge of a pass, 90 and up is spot on.
 
+Anything short of spot on shows your own answer beside the right one: red is yours, black is right. A near miss (40 to 69) leans and sounds a slipped note; a wild one shakes.
+
+Fair limits: type games allow a share of the type size, never fixed pixels, so phone and desktop are equally hard. Color games compare how different two colors *look* (`looksOff` in `js/microgames.js`, OKLab distance), not raw RGB or hue degrees.
+
 Daily results live in localStorage (`dod_daily`), saved after each game, so leaving halfway keeps your place.
 
 ## Structure
