@@ -178,7 +178,12 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .verdict strong { font: 400 36px/0.9 "Reenie Beanie", "Segoe Print", cursive; color: var(--accent); }
 .verdict span { font-size: 14px; color: var(--muted); }
 .judged .verdict { visibility: visible; }
-.judged .lock, .judged .mg-hint { visibility: hidden !important; }
+.judged .lock, .judged .mg-hint:not(.mg-teach) { visibility: hidden !important; }
+.mg-hint.mg-teach { color: var(--ink); }
+.center-hint.mg-teach { z-index: 5; background: var(--bg); }   /* over the crosshair */
+
+/* the player's own answer, in red, behind the right one */
+.mg-ghost { z-index: -1; pointer-events: none; transition: none !important; }
 
 /* the controller pill only shows when there is something to say */
 .pk-pill:not(.pk-on):not(.pk-say) { display: none; }
@@ -201,7 +206,9 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
   justify-content: center;
   z-index: 1;
 }
-.stage.shake { animation: shake .38s cubic-bezier(.36,.07,.19,.97); }
+.arena.shake { animation: shake .38s cubic-bezier(.36,.07,.19,.97); }
+.arena.lean { animation: lean .5s cubic-bezier(.3,.7,.3,1); }
+@keyframes lean { 30% { transform: translateX(9px) rotate(.8deg); } 65% { transform: translateX(-2px) rotate(-.15deg); } }
 @keyframes shake {
   10%, 90% { transform: translateX(-2px); }
   20%, 80% { transform: translateX(4px); }
@@ -237,8 +244,8 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
   display: inline-flex;
 }
 .kern-block { display: inline-flex; flex-direction: column; align-items: center; gap: 0.16em;
-  font-weight: 700; line-height: 1; }
-.kern-block .kern-word { font-size: inherit; }
+  font-weight: 700; line-height: 1; isolation: isolate; }
+.kern-block .kern-word { font-size: inherit; position: relative; }
 .kern-letter { display: inline-block; }
 .kern-target { touch-action: none; z-index: 1; }
 .kern-target {
@@ -253,7 +260,9 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
   border-radius: 2px;
 }
 .kern-target:active { cursor: grabbing; }
-.kern-good::after { background: var(--good); transition: background .2s; }
+.kern-target::before { content: ""; position: absolute; inset: -14px -12px; }   /* a thin I is still easy to grab */
+.kern-target.mg-ghost { color: var(--accent); }
+.kern-target.mg-ghost::after { display: none; }
 .kern-fix { transition: transform .2s ease; }
 .kern-fix::after { background: var(--good); }
 
@@ -263,7 +272,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 
 /* ---------- controller ---------- */
 .mg-focus { outline: 4px solid var(--ink); outline-offset: 4px; }
-.mg-idle { opacity: 0.4; }
+.mg-idle { opacity: 0.4; }   /* one stick / keyboard: the piece you are not holding yet */
 /* ---------- MIX! (two lights, one per hand) ---------- */
 .mix-wrap { text-align: center; user-select: none; }
 .mix-row { display: flex; justify-content: center; align-items: center; gap: 22px; }
@@ -275,28 +284,29 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .mix-mark.show { opacity: 0.9; }
 .mix-chips { flex: none; width: 124px; overflow: hidden; }
 .mix-chip { height: 86px; }
-.mix-good .mix-chips { outline: 3px solid var(--good); outline-offset: 4px; }   /* one stick / keyboard: the piece you are not holding yet */
 
 /* ---------- LEAD! (even leading, one loose line per hand) ---------- */
 .lead-wrap { text-align: center; user-select: none; }
-.lead-block { display: inline-block; text-align: left; font-weight: 600; padding-left: 20px; }
+.lead-block { position: relative; isolation: isolate; display: inline-block; text-align: left; font-weight: 600; padding-left: 20px; }
 .lead-serif { font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
 .lead-line { position: relative; white-space: nowrap; }
 .lead-loose { cursor: grab; touch-action: none; }
 .lead-loose::before { content: ""; position: absolute; left: -20px; top: 50%; width: 10px; height: 3px;
   margin-top: -1.5px; background: var(--accent); border-radius: 2px; }
-.lead-good, .lead-fix { transition: transform .2s ease; }
-.lead-good::before { background: var(--good); }
+.lead-fix { transition: transform .2s ease; }
+.lead-fix::before { background: var(--good); }
+.lead-line.mg-ghost { color: var(--accent); }
+.lead-line.mg-ghost::before { background: var(--accent); }
 
 /* ---------- STRAIGHTEN! (hang it level, one hand per side) ---------- */
-.str-wrap { position: relative; width: min(86vw, 340px); height: 320px;
+.str-wrap { position: relative; isolation: isolate; width: min(86vw, 340px); height: 320px;
   touch-action: none; user-select: none; cursor: grab; }
 .str-frame { position: absolute; left: 50%; top: 44%;
   border: 6px solid var(--ink); border-radius: 2px; background: var(--panel);
   display: flex; align-items: center; justify-content: center; }
 .str-art { width: 42%; height: 42%; background: var(--accent); }
 .str-art-round { border-radius: 50%; aspect-ratio: 1 / 1; width: auto; }
-.str-good { border-color: var(--good); transition: transform .2s ease, border-color .2s ease; }
+.str-frame.mg-ghost { border-color: var(--accent); }
 .str-fix { transition: transform .2s ease; }
 .str-hint { position: absolute; left: 0; right: 0; bottom: 0; margin: 0;
   font-variant-numeric: tabular-nums; }
@@ -309,14 +319,13 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .halve-blade { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
 .halve-hand { fill: var(--bg); stroke: var(--accent); stroke-width: 2.5; }
 .halve-piece { fill: var(--ink); transition: transform .22s ease, fill .2s ease; }
-.halve-good .halve-piece { fill: var(--good); }
 .halve-true { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 5; }
 .halve-wrap .mg-hint { font-variant-numeric: tabular-nums; }
 
 /* ---------- ALIGN! (no guide — the group is the reference) ---------- */
 .align-wrap { width: min(80vw, 320px); user-select: none; }
 .align-wrap.align-vert { width: auto; }
-.align-stack { display: flex; flex-direction: column; gap: 12px; }
+.align-stack { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px; }
 .align-vert .align-stack {
   flex-direction: row; gap: 12px; height: 150px; justify-content: center;
 }
@@ -330,8 +339,9 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
   cursor: grab; touch-action: none;
 }
 .align-stray:active { cursor: grabbing; }
-.align-good { transition: transform .2s ease; background: var(--good); border-color: var(--good); }
-.align-fix { transition: transform .2s ease; }
+.align-stray { position: relative; }
+.align-stray::before { content: ""; position: absolute; inset: -9px; }   /* room for a thumb */
+.align-fix { transition: transform .2s ease; background: var(--good); border-color: var(--good); }
 
 /* ---------- CENTER! (no frame — center in the play field itself) ---------- */
 .center-obj {
@@ -344,17 +354,12 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .center-mark { position: absolute; left: 50%; top: 50%; z-index: 4; cursor: grab; touch-action: none; }
 .center-mark svg { display: block; }
 .center-mark polygon { fill: var(--ink); }
-.center-circle { border-radius: 50%; }
-.center-square { border-radius: 3px; }
-.center-triangle { background: transparent !important;
-  border-left: 17px solid transparent; border-right: 17px solid transparent;
-  border-bottom: 30px solid var(--accent); width: 0 !important; height: 0 !important; }
-.center-text { display: flex; align-items: center; justify-content: center;
-  color: var(--accent); font-weight: 800; letter-spacing: -0.03em; background: transparent !important; }
-.center-good { transition: transform .18s ease; background: var(--good); }
-.center-good.center-triangle { border-bottom-color: var(--good); }
-.center-good.center-text { color: var(--good); }
 .center-fix { transition: transform .18s ease; }
+.center-badge.center-fix { background: var(--good); }
+.center-mark.center-fix polygon { fill: var(--bg); }
+.center-ghost { z-index: 2; }
+.center-ghost-mark { z-index: 3; }
+.center-ghost-mark polygon { fill: var(--accent); }
 .center-hint { position: absolute; left: 0; right: 0; bottom: 8px; }
 .center-cross { position: absolute; inset: 0; z-index: 2; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .center-cross.show { opacity: 1; }
@@ -391,8 +396,16 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 /* ---------- COLOR! / COMPLEMENT! / TRIAD! ---------- */
 .color-wrap { text-align: center; user-select: none; }
 .color-target {
-  width: 108px; height: 54px; margin: 0 auto 20px;
+  position: relative; width: 108px; height: 54px; margin: 0 auto 20px;
 }
+/* after a miss: yours on the left, the answer on the right */
+.color-side { position: absolute; top: 0; width: 84px; }
+.color-yours { right: calc(100% + 10px); }
+.color-right { left: calc(100% + 10px); }
+.color-side-fill { display: flex; height: 54px; }
+.color-side-fill i { flex: 1; }
+.color-side span { display: block; margin-top: 3px; font-size: 13px; line-height: 1; }
+.color-yours span { color: var(--accent); }
 .color-wheel {
   position: relative; width: 240px; height: 240px; margin: 0 auto;
   border-radius: 50%; touch-action: none; cursor: crosshair;
@@ -411,7 +424,10 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .color-row .color-wheel { margin: 0; flex: none; }
 .color-shade { position: absolute; inset: 0; border-radius: 50%; background: #000; opacity: 0; pointer-events: none; }
 .color-picker-2 { width: 20px; height: 20px; }
-.color-val { position: relative; flex: none; width: 22px; height: 240px;
+/* the wheel and the slider both take a press a little outside themselves */
+.color-reach { position: absolute; inset: -28px; border-radius: 50%; }
+.color-val::before { content: ""; position: absolute; inset: -14px -16px -14px -9px; }
+.color-val { position: relative; z-index: 3; flex: none; width: 22px; height: 240px;
   background: linear-gradient(#fff, #4d4d4d); box-shadow: 0 0 0 1px var(--line);
   touch-action: none; cursor: ns-resize; }
 .color-val-knob { position: absolute; left: 50%; width: 32px; height: 8px; margin: -4px 0 0 -16px;
@@ -423,7 +439,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .color-picker.color-bad { border-color: var(--accent); }
 .color-marker {
   position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
-  border-radius: 50%; border: 2px dashed var(--ink); opacity: 0;
+  border-radius: 50%; border: 2px dashed var(--ink); box-shadow: 0 0 0 1.5px var(--bg); opacity: 0;
   pointer-events: none; z-index: 1;
 }
 .color-marker.show { opacity: 0.9; }
@@ -445,7 +461,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .bar.low { background: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.shake, .command.show { animation: none; }
+  .arena.shake, .arena.lean, .command.show { animation: none; }
   .command.show { opacity: 1; }
   .pen path, .pen-skull .draw { animation: none; }
 }

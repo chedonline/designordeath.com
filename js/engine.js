@@ -51,7 +51,8 @@
   // game. You take your time, and you LOCK IN when you are sure.
   const BASE_MS = 30000, STEP_MS = 0, FLOOR_MS = 30000;  // countdown per round
   const INTRO_MS = 700;                                  // command flash
-  const RESOLVE_MS = { gauntlet: 1000, daily: 1700 };    // read the verdict, see the right answer
+  // Time to read the verdict. Longer when there is a slip to look at beside the answer.
+  const RESOLVE_MS = { gauntlet: [1000, 1800], daily: [1700, 2600] };
   const SPEED_MAX = 50, COMBO_BONUS = 10, BASE_POINTS = 100;
 
   // Eye score out of 100. r = how far off, as a share of what the game allows:
@@ -196,13 +197,13 @@
 
     onResult(eye, note) {
       if (this._resolved || this.state !== "playing") return;
-      const daily = this.mode === "daily", win = eye >= Daily.PASS;
+      const daily = this.mode === "daily", win = eye >= Daily.PASS, tier = Daily.tier(eye);
       this._resolved = true;
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
       Input.clear();
-      Input.rumble(win ? "win" : (!daily && this.lives <= 1 ? "dead" : "lose"));
+      Input.rumble(win ? "win" : !daily && this.lives <= 1 ? "dead" : tier === "close" ? "close" : "lose");
 
       if (daily) Daily.record(this.day, this.current.id, eye, note);
       UI.showVerdict(eye, note);
@@ -213,14 +214,11 @@
           + Math.round(fracLeft * SPEED_MAX)
           + (this.combo - 1) * COMBO_BONUS;
         this.score += gained;
-        UI.flash(true);
-        UI.sound("win");
       } else {
         this.combo = 0;
         if (!daily) this.lives--;
-        UI.flash(false);
-        UI.sound("lose");
       }
+      UI.react(tier);
       UI.updateHUD(this);
 
       this._wait = setTimeout(() => {
@@ -231,7 +229,7 @@
         }
         else if (this.lives <= 0) this.die();
         else this.next();
-      }, RESOLVE_MS[this.mode]);
+      }, RESOLVE_MS[this.mode][tier === "spot" ? 0 : 1]);
     },
 
     die() {

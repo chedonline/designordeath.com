@@ -28,7 +28,39 @@
   const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
   const sign = (rng) => (rng() < 0.5 ? -1 : 1);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const pxOff = (v) => (v < 1 ? "under 1 px off" : Math.round(v) + " px off");
+  // "7 px too low": how far, and which way the bigger part of the slip went.
+  const pxOff = (dx, dy) => {
+    const v = Math.hypot(dx, dy || 0);
+    if (v < 1) return "under 1 px off";
+    return Math.round(v) + " px too " + (Math.abs(dx) >= Math.abs(dy || 0)
+      ? (dx < 0 ? "far left" : "far right") : (dy < 0 ? "high" : "low"));
+  };
+
+  // ---- the player's own answer, kept beside the right one ----
+  // Red is where you left it, black is where it belongs. Skipped when the answer
+  // was spot on (r under a third scores 90 or more): there is nothing to see.
+  const showsMiss = (r) => r > 1 / 3;
+  // A red copy of a piece exactly where it stands, behind everything in its
+  // block. Call it before the piece moves to its true place.
+  function leaveGhost(node) {
+    const g = node.cloneNode(true), at = node.getBoundingClientRect();
+    g.classList.add("mg-ghost");
+    g.setAttribute("aria-hidden", "true");
+    g.style.cssText += ";position:absolute;left:0;top:0;transform:none;width:" + at.width + "px;height:" + at.height + "px";
+    node.parentNode.insertBefore(g, node);
+    const from = g.getBoundingClientRect();
+    g.style.left = (at.left - from.left) + "px"; g.style.top = (at.top - from.top) + "px";
+    return g;
+  }
+  // The hint line turns into the key to the answer. Its height is held, so
+  // nothing on the stage moves while the player is looking.
+  function explain(root, text) {
+    const hint = root.querySelector(".mg-hint");
+    hint.style.minHeight = hint.offsetHeight + "px";
+    hint.textContent = text;
+    hint.classList.add("mg-teach");
+  }
+  const RED_IS_YOURS = "Red is yours. Black is right.";
   // Hint wording follows whatever the player last touched.
   const how = (ctx, pointer, pad, keys) =>
     ctx.input === "pad" ? pad : ctx.input === "keys" ? keys : pointer;
@@ -149,6 +181,29 @@
     else { r = c; g = 0; b = x; }
     return "rgb(" + Math.round((r + m) * 255) + "," + Math.round((g + m) * 255) + "," + Math.round((b + m) * 255) + ")";
   }
+  // How different two colors look. OKLab is built so that equal distances look
+  // equally far apart, which plain RGB numbers and hue degrees are not.
+  function oklab(css) {
+    const c = css.match(/[\d.]+/g).map((x) => {
+      const k = x / 255;
+      return k <= 0.04045 ? k / 12.92 : Math.pow((k + 0.055) / 1.055, 2.4);
+    });
+    const l = Math.cbrt(0.4122214708 * c[0] + 0.5363325363 * c[1] + 0.0514459929 * c[2]);
+    const m = Math.cbrt(0.2119034982 * c[0] + 0.6806995451 * c[1] + 0.1073969566 * c[2]);
+    const s = Math.cbrt(0.0883024619 * c[0] + 0.2817188376 * c[1] + 0.6299787005 * c[2]);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  }
+  function looksOff(a, b) {
+    const p = oklab(a), q = oklab(b);
+    return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  }
+  // hsl(h, 55%, 55%) as "rgb(r,g,b)": the ODD ONE! tiles.
+  const tileRgb = (h) => {
+    const v = 0.55 + 0.55 * 0.45;
+    return hsvRgb(h, 2 * (1 - 0.55 / v), v);
+  };
   const hueDiff = (a, b) => { const d = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(d, 360 - d); };
   const DEG = Math.PI / 180;
 
@@ -174,7 +229,8 @@
         const longest = Math.max.apply(null, src.replace(/[\[\]]/g, "").split("/").map(r => r.length));
         const fs = clamp(Math.min(stage.clientWidth || 360, 560) / (longest * 0.72), 38, 104);
         const k = clamp(fs / 90, 0.55, 1.1);
-        const tol = Math.max(4, 10 - (ctx.difficulty - 1) * 1.5);
+        // allowed slip is a share of the type size, so a phone is as hard as a desktop
+        const tol = fs * Math.max(0.056, 0.14 - (ctx.difficulty - 1) * 0.021);
         const maxWrong = (20 + ctx.difficulty * 5) * k;
 
         const wrap = el("div", "kern-wrap");
@@ -208,10 +264,13 @@
           move(i, dx, dy) { offs[i][0] = clamp(offs[i][0] + dx, -lim, lim); offs[i][1] = clamp(offs[i][1] + dy, -lim, lim); show(i); },
           reset() { offs.forEach((o, i) => { o[0] = start[i][0]; o[1] = start[i][1]; show(i); }); },
           finish() {
-            const miss = offs.map(o => Math.hypot(o[0], o[1])), worst = Math.max(miss[0], miss[1]);
-            const ok = miss.map(m => m <= tol);
-            targets.forEach((t, i) => { t.style.transform = "translate(0px,0px)"; t.classList.add(ok[i] ? "kern-good" : "kern-fix"); });
-            ctx.judge(worst / tol, pxOff(worst));
+            const miss = offs.map(o => Math.hypot(o[0], o[1])), w = miss[0] >= miss[1] ? 0 : 1;
+            targets.forEach((t, i) => {
+              if (showsMiss(miss[i] / tol)) leaveGhost(t);
+              t.style.transform = "translate(0px,0px)"; t.classList.add("kern-fix");
+            });
+            if (showsMiss(miss[w] / tol)) explain(wrap, RED_IS_YOURS);
+            ctx.judge(miss[w] / tol, pxOff(offs[w][0], offs[w][1]));
           }
         });
       }
@@ -260,10 +319,13 @@
           move(i, dx, dy) { offs[i] = clamp(offs[i] + (horiz ? dx : dy), -maxWrong * 2, maxWrong * 2); show(i); },
           reset() { offs[0] = start[0]; offs[1] = start[1]; show(0); show(1); },
           finish() {
-            const ok = offs.map(o => Math.abs(o) <= tol);
-            const worst = Math.max(Math.abs(offs[0]), Math.abs(offs[1]));
-            strays.forEach((s, i) => { s.style.transform = "translate(0px,0px)"; s.classList.add(ok[i] ? "align-good" : "align-fix"); });
-            ctx.judge(worst / tol, pxOff(worst));
+            const w = Math.abs(offs[0]) >= Math.abs(offs[1]) ? 0 : 1, r = Math.abs(offs[w]) / tol;
+            strays.forEach((s, i) => {
+              if (showsMiss(Math.abs(offs[i]) / tol)) leaveGhost(s);
+              s.style.transform = "translate(0px,0px)"; s.classList.add("align-fix");
+            });
+            if (showsMiss(r)) explain(wrap, RED_IS_YOURS);
+            ctx.judge(r, horiz ? pxOff(offs[w], 0) : pxOff(0, offs[w]));
           }
         });
       }
@@ -333,6 +395,7 @@
         cross.appendChild(el("div", "center-cross-h"));
         arena.appendChild(cross);
 
+        const ghosts = [];
         const limX = rect.width / 2 - S / 2, limY = rect.height / 2 - S / 2;
         const hands = twoHands(ctx, {
           nodes: [badge, mark],
@@ -344,17 +407,31 @@
           reset() { ox = start[0]; oy = start[1]; mx = start[2]; my = start[3]; place(); },
           finish() {
             const offOut = Math.hypot(ox, oy), offIn = Math.hypot(mx + cen[0], my + cen[1]);
-            const rOut = offOut / tol, rIn = offIn / tolIn, won = rOut <= 1 && rIn <= 1;
+            const rOut = offOut / tol, rIn = offIn / tolIn;
+            const note = rIn > rOut ? "arrow " + pxOff(mx + cen[0], my + cen[1]) : "badge " + pxOff(ox, oy);
+            // the badge as it was left, and the arrow as it was left inside the badge
+            if (showsMiss(rOut)) {
+              const g = badge.cloneNode(false);
+              g.classList.add("mg-ghost", "center-ghost");
+              arena.insertBefore(g, badge); ghosts.push(g);
+            }
+            if (showsMiss(rIn)) {
+              const g = mark.cloneNode(true);
+              g.classList.add("mg-ghost", "center-ghost-mark");
+              g.style.transform = "translate(-50%,-50%) translate(" + mx + "px," + my + "px)";
+              arena.insertBefore(g, mark); ghosts.push(g);
+            }
+            if (ghosts.length) explain(arena, "Red is yours. Black and white are right.");
             ox = 0; oy = 0; mx = -cen[0]; my = -cen[1];        // teach: snap both to true center
-            badge.classList.add(won ? "center-good" : "center-fix");
+            badge.classList.add("center-fix");
             mark.classList.add("center-fix");
             place();
             cross.classList.add("show");
-            ctx.judge(Math.max(rOut, rIn), rIn > rOut ? "arrow " + pxOff(offIn) : "badge " + pxOff(offOut));
+            ctx.judge(Math.max(rOut, rIn), note);
           }
         });
         return {
-          destroy() { hands.destroy(); badge.remove(); mark.remove(); hint.remove(); cross.remove(); },
+          destroy() { hands.destroy(); badge.remove(); mark.remove(); hint.remove(); cross.remove(); ghosts.forEach(g => g.remove()); },
           timeUp() { hands.timeUp(); }
         };
       }
@@ -436,9 +513,13 @@
         const total = cols * cols;
         const oddIdx = Math.floor(ctx.rng() * total);
         const baseH = Math.round(rand(ctx.rng, 0, 360));
-        const s = 55, l = 55;
-        const delta = Math.max(8, 40 - (ctx.difficulty - 1) * 6);
-        const oddH = (baseH + sign(ctx.rng) * delta + 360) % 360;
+        // The step is set by how different the two tiles look, not by degrees:
+        // 20 degrees is plain to see among blues and nearly invisible among greens.
+        const step = Math.max(0.032, 0.125 - (ctx.difficulty - 1) * 0.018);
+        const way = sign(ctx.rng);
+        let delta = 1;
+        while (delta < 120 && looksOff(tileRgb(baseH), tileRgb(baseH + way * delta)) < step) delta++;
+        const oddH = baseH + way * delta;
 
         const wrap = el("div", "odd-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
@@ -464,7 +545,7 @@
         for (let i = 0; i < total; i++) {
           const t = el("button", "odd-tile");
           t.tabIndex = -1;
-          t.style.background = "hsl(" + (i === oddIdx ? oddH : baseH) + "," + s + "%," + l + "%)";
+          t.style.background = tileRgb(i === oddIdx ? oddH : baseH);
           t.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!answered) { touched = true; setFocus(i); } });
           grid.appendChild(t);
         }
@@ -511,9 +592,7 @@
         const sols = duo
           ? [{ h: targetH + 120, s: targetS }, { h: targetH - 120, s: targetS }]
           : [{ h: targetH + 180, s: targetS }];
-        const hTol = Math.max(10, 26 - (d - 1) * 4);
-        const sTol = Math.max(0.12, 0.3 - (d - 1) * 0.035);
-        const vTol = Math.max(0.1, 0.2 - (d - 1) * 0.025);
+        const tol = Math.max(0.054, 0.125 - (d - 1) * 0.017);  // visible difference allowed (looksOff)
         const both = ctx.twin && ctx.input === "pad";          // two sticks in hand
 
         const wrap = el("div", "color-wrap");
@@ -542,6 +621,7 @@
           wheel.appendChild(p);
           return p;
         });
+        wheel.appendChild(el("div", "color-reach"));           // a press just outside the rim still counts
         const markers = sols.map(() => {                      // teach-on-miss: true answers
           const m = el("div", "color-marker");
           wheel.appendChild(m);
@@ -588,31 +668,45 @@
         if (duo) wheel.dataset.sol2 = Math.round(sx[1].x) + "," + Math.round(sx[1].y);
         wheel.dataset.solv = targetV.toFixed(3);
 
-        // every way to be off, as a share of what's allowed; the worst one is judged
+        // Judged by how far apart the two colors look. The note names whichever of
+        // hue, strength and brightness accounts for most of that.
+        const rgb = (c, val) => hsvRgb(c.h, c.s, val);
         const miss = (c, so) => {
-          const dh = hueDiff(c.h, so.h), ds = Math.abs(c.s - so.s);
-          return [[dh / hTol, "hue " + Math.round(dh) + "° off"],
-                  [ds / sTol, "saturation " + Math.round(ds * 100) + "% off"]];
+          const want = rgb(so, targetV), dh = hueDiff(c.h, so.h), weak = Math.min(c.s, so.s);
+          const lab = oklab(want), allowed = Math.min(tol, 0.75 * Math.hypot(lab[1], lab[2]));   // plain grey never passes
+          const parts = [
+            [looksOff(hsvRgb(c.h, weak, targetV), hsvRgb(so.h, weak, targetV)), "hue " + Math.round(dh) + "° off"],
+            [looksOff(hsvRgb(so.h, c.s, targetV), want), c.s < so.s ? "too pale" : "too strong"],
+            [looksOff(hsvRgb(so.h, so.s, v), want), v < targetV ? "too dark" : "too bright"]
+          ];
+          return [looksOff(rgb(c, v), want) / allowed, worstOf(parts)[1]];
         };
         const worstOf = (list) => list.reduce((a, b) => (b[0] > a[0] ? b : a));
         function finish() {
           if (settled) return; settled = true;
-          let off;
+          let off, mine = cur;                                 // mine[i] answers sols[i]
           if (duo) {                                           // either picker may take either partner
-            const one = worstOf(miss(cur[0], sols[0]).concat(miss(cur[1], sols[1])));
-            const two = worstOf(miss(cur[0], sols[1]).concat(miss(cur[1], sols[0])));
+            const one = worstOf([miss(cur[0], sols[0]), miss(cur[1], sols[1])]);
+            const two = worstOf([miss(cur[1], sols[0]), miss(cur[0], sols[1])]);
+            if (two[0] < one[0]) mine = [cur[1], cur[0]];
             off = one[0] <= two[0] ? one : two;
-          } else {
-            const dv = Math.abs(v - targetV);
-            off = worstOf(miss(cur[0], sols[0]).concat([[dv / vTol, "brightness " + Math.round(dv * 100) + "% off"]]));
-          }
-          const won = off[0] <= 1;
+          } else off = miss(cur[0], sols[0]);
           markers.forEach((m, i) => {                          // reveal the true answers
             m.style.transform = "translate(-50%,-50%) translate(" + sx[i].x + "px," + sx[i].y + "px)";
             m.classList.add("show");
           });
           if (vMark) { vMark.style.top = vPos(targetV); vMark.classList.add("show"); }
-          pickers.forEach(p => p.classList.add(won ? "color-good" : "color-bad"));
+          pickers.forEach(p => p.classList.add(off[0] <= 1 ? "color-good" : "color-bad"));
+          if (showsMiss(off[0])) {                             // yours and the answer, either side of the given color
+            [["yours", mine, v], ["right", sols, targetV]].forEach(side => {
+              const chip = el("div", "color-side color-" + side[0]);
+              const fill = el("div", "color-side-fill");
+              side[1].forEach(c => { const n = el("i"); n.style.background = rgb(c, side[2]); fill.appendChild(n); });
+              chip.appendChild(fill); chip.appendChild(el("span", "", side[0]));
+              swatch.appendChild(chip);
+            });
+            explain(wrap, duo ? "The dashed rings mark the right spots." : "The dashed marks show the right spot and brightness.");
+          }
           ctx.judge(off[0], off[1]);
         }
         const setV = (dv) => { if (settled || !dv) return; touched = true; v = clamp(v + dv, VMIN, 1); draw(); };
@@ -736,7 +830,7 @@
       }
       const want = [rand(ctx.rng, 0.25, 1), rand(ctx.rng, 0.25, 1)];
       if (Math.max(want[0], want[1]) < 0.6) want[ctx.rng() < 0.5 ? 0 : 1] = rand(ctx.rng, 0.7, 1);
-      const tol = Math.max(0.07, 0.15 - (d - 1) * 0.02);
+      const tol = Math.max(0.035, 0.083 - (d - 1) * 0.013);    // visible difference allowed (looksOff)
       const css = (c) => "rgb(" + c.join(",") + ")";
       const mixOf = (lv) => css([0, 1, 2].map(k => Math.min(255, Math.round(lights[0][k] * lv[0] + lights[1][k] * lv[1]))));
 
@@ -772,13 +866,16 @@
         move(i, dx, dy) { level[i] = clamp(level[i] - dy / H, 0, 1); show(); },
         reset() { level[0] = 0; level[1] = 0; show(); },
         finish() {
-          const worst = Math.max(Math.abs(level[0] - want[0]), Math.abs(level[1] - want[1]));
+          const r = looksOff(mixOf(level), mixOf(want)) / tol;
+          // name the light that throws the mix off most when it alone is wrong
+          const alone = [looksOff(mixOf([level[0], want[1]]), mixOf(want)), looksOff(mixOf([want[0], level[1]]), mixOf(want))];
+          const w = alone[0] >= alone[1] ? 0 : 1, gap = Math.round((level[w] - want[w]) * 100);
           bars.forEach((b, i) => {
             b.lastChild.style.bottom = (want[i] * 100) + "%";
             b.lastChild.classList.add("show");
           });
-          if (worst <= tol) wrap.classList.add("mix-good");
-          ctx.judge(worst / tol, "light " + Math.round(worst * 100) + "% off");
+          if (showsMiss(r)) explain(wrap, "Yours is the bottom color. The dashed lines are the right levels.");
+          ctx.judge(r, gap ? (w ? "right" : "left") + " light " + Math.abs(gap) + "% too " + (gap > 0 ? "high" : "low") : "no visible difference");
         }
       });
     }
@@ -909,7 +1006,6 @@
         if (settled) return; settled = true;
         const c = cutOf(A, B);
         const f = frac(c, c.t), off = Math.abs(f - 0.5) * 100;
-        const won = off <= tol;
         // the cut: two real pieces drift apart, and the split is read out
         shape.remove();
         [[true, -1], [false, 1]].forEach(side => {
@@ -921,8 +1017,10 @@
             node.style.transform = "translate(" + (c.nx * 7 * side[1]) + "px," + (c.ny * 7 * side[1]) + "px)";
           });
         });
-        if (won) wrap.classList.add("halve-good");
-        else { const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, c, halfAt(c)); svg.appendChild(truth); }
+        if (showsMiss(off / tol)) {
+          const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, c, halfAt(c)); svg.appendChild(truth);
+          explain(wrap, "The gap is your cut. The dashed line is the even one.");
+        }
         blade.style.opacity = "0";
         handA.remove(); handB.remove();
         ctx.judge(off / tol, (f * 100).toFixed(1) + " : " + (100 - f * 100).toFixed(1));
@@ -1023,10 +1121,15 @@
       function finish() {
         if (settled) return; settled = true;
         const off = Math.abs(angle() / DEG);
-        const won = off <= tol;
-        frame.classList.add(won ? "str-good" : "str-fix");
+        if (showsMiss(off / tol)) {
+          const g = frame.cloneNode(false);
+          g.classList.add("mg-ghost"); wrap.insertBefore(g, frame);
+          explain(wrap, "The red frame is yours. The black one is level.");
+        }
+        const low = yr > yl ? "right" : "left";
+        frame.classList.add("str-fix");
         yl = yr = (yl + yr) / 2; show();                       // teach: this is level
-        ctx.judge(off / tol, off.toFixed(1) + "° off");
+        ctx.judge(off / tol, off < 0.05 ? "dead level" : off.toFixed(1) + "°, " + low + " side low");
       }
 
       // pointer: grab whichever half you pressed, move that end
@@ -1109,10 +1212,13 @@
         move(i, dx, dy) { offs[i] = clamp(offs[i] + dy, -lim, lim); show(i); },
         reset() { offs[0] = start[0]; offs[1] = start[1]; show(0); show(1); },
         finish() {
-          const ok = offs.map(o => Math.abs(o) <= tol);
-          const worst = Math.max(Math.abs(offs[0]), Math.abs(offs[1]));
-          loose.forEach((n, i) => { n.style.transform = "translateY(0px)"; n.classList.add(ok[i] ? "lead-good" : "lead-fix"); });
-          ctx.judge(worst / tol, pxOff(worst));
+          const w = Math.abs(offs[0]) >= Math.abs(offs[1]) ? 0 : 1, r = Math.abs(offs[w]) / tol;
+          loose.forEach((n, i) => {
+            if (showsMiss(Math.abs(offs[i]) / tol)) leaveGhost(n);
+            n.style.transform = "translateY(0px)"; n.classList.add("lead-fix");
+          });
+          if (showsMiss(r)) explain(wrap, RED_IS_YOURS);
+          ctx.judge(r, pxOff(0, offs[w]));
         }
       });
     }

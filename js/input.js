@@ -66,12 +66,13 @@
       else if (this.menu && this.menu.back) this.menu.back();
     },
 
-    // Quiet haptics: a tick on a win, a thud on a miss, a long one when you die.
+    // Quiet haptics: a tick on a win, a tap on a near miss, a thud on a wild one, a long one when you die.
     rumble(kind) {
       const p = this.pad();
       const act = p && p.vibrationActuator;
       if (!act || !act.playEffect) return;
       const fx = kind === "win" ? { duration: 40, weakMagnitude: 0.35, strongMagnitude: 0 }
+        : kind === "close" ? { duration: 90, weakMagnitude: 0.5, strongMagnitude: 0.2 }
         : kind === "lose" ? { duration: 180, weakMagnitude: 0.6, strongMagnitude: 0.8 }
         : { duration: 420, weakMagnitude: 0.8, strongMagnitude: 1 };
       fx.startDelay = 0;
