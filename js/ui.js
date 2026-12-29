@@ -45,7 +45,7 @@
     toggle() {
       this.muted = !this.muted;
       const b = $("btn-mute");
-      if (b) { b.textContent = this.muted ? "♪̷" : "♪"; b.classList.toggle("off", this.muted); }
+      if (b) { b.textContent = this.muted ? "Sound off" : "Sound on"; b.setAttribute("aria-pressed", String(this.muted)); }
       return this.muted;
     }
   };
@@ -55,7 +55,8 @@
     const c = (MICROGAMES[id] ? MICROGAMES[id].command : id).replace("!", "");
     return c.charAt(0) + c.slice(1).toLowerCase();
   };
-  const WORDS = { spot: "Spot on", good: "Good eye", close: "Close", off: "Way off" };
+  const WORDS = { spot: "spot on", good: "good eye", close: "so close", off: "see me" };
+  let misses = 0;               // parts of the skull already drawn this run
   let resultDay = 0;            // the day on the result screen
 
   // Copy without the share sheet. Resolves true only if the text really got there.
@@ -118,14 +119,22 @@
       [["b", eye], ["strong", WORDS[tier]], ["span", note || ""]].forEach(p => {
         const n = document.createElement(p[0]); n.textContent = p[1]; v.appendChild(n);
       });
+      if (tier === "spot") v.firstChild.insertAdjacentHTML("beforeend", Pen.ring());
       v.dataset.tier = tier;
       $("screen-play").classList.add("judged");
     },
     clearVerdict() { $("screen-play").classList.remove("judged"); $("verdict").textContent = ""; },
 
+    // The skull: head, face, teeth. One part per miss, and three is dead.
+    drawSkull(n) {
+      $("skull").innerHTML = Pen.skull(n, n > misses);
+      misses = n;
+    },
+
     updateHUD(e) {
       if (e.mode === "daily") {
         const rec = Daily.get(e.day), r = rec ? rec.r : [];
+        this.drawSkull(r.filter(x => x[0] < Daily.PASS).length);
         let pips = "";
         for (let i = 0; i < Daily.ROUNDS; i++) {
           pips += '<i class="pip"' + (i < r.length ? ' data-tier="' + Daily.tier(r[i][0]) + '"' : i === e.round - 1 ? ' data-now="1"' : "") + "></i>";
@@ -137,22 +146,21 @@
       }
       $("score").textContent = e.score;
       $("combo").textContent = e.combo > 1 ? "×" + e.combo : "";
-      let hearts = "";
-      for (let i = 0; i < e.maxLives; i++) hearts += (i < e.lives ? "♥" : "♡");
-      $("hearts").textContent = hearts;
+      $("hearts").textContent = "";
+      this.drawSkull(e.maxLives - e.lives);
     },
 
     flash(win) {
-      const f = $("flash"), st = $("stage");
-      f.classList.remove("win", "lose"); void f.offsetWidth;
-      f.classList.add(win ? "win" : "lose");
+      const st = $("stage");
+      
       if (!win) { st.classList.remove("shake"); void st.offsetWidth; st.classList.add("shake"); }
-      setTimeout(() => { f.classList.remove("win", "lose"); st.classList.remove("shake"); }, 420);
+      setTimeout(() => { st.classList.remove("shake"); }, 420);
     },
 
     showGameOver(e) {
       $("final-score").textContent = e.score;
       $("final-best").textContent = e.best;
+      $("over-skull").innerHTML = Pen.skull(3, "all");
       show("screen-over");
     },
 
@@ -163,8 +171,10 @@
       resultDay = day;
       $("result-day").textContent = "Daily Death No. " + day;
       const w = $("result-word");
-      w.textContent = s.alive ? "ALIVE." : "DEAD.";
-      w.className = s.alive ? "wm-alive" : "wm-death";
+      w.textContent = s.alive ? "Alive." : "Dead.";
+      w.parentNode.classList.toggle("is-dead", !s.alive);
+      $("result-ring").innerHTML = Pen.ring();
+      $("result-skull").innerHTML = s.alive ? "" : Pen.skull(3, "all");
       $("result-eye").textContent = s.eye;
       const grid = $("result-grid");
       grid.innerHTML = "";
@@ -175,6 +185,7 @@
         [["span", gameName(s.ids[i])], ["b", r[0]], ["small", r[1]]].forEach(p => {
           const n = document.createElement(p[0]); n.textContent = p[1]; cell.appendChild(n);
         });
+        cell.insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.cross());
         grid.appendChild(cell);
       });
       $("share-box").classList.add("hidden");
@@ -213,7 +224,40 @@
 
     sound(kind) { Sound.play(kind); },
 
+    // The title screen's mistake can be fixed: lift the "a" back onto the line.
+    initTitle() {
+      $("title-ring").innerHTML = Pen.ring();
+      const a = $("title-a"), note = $("title-note");
+      let on = false, sx = 0, sy = 0, fixed = false, at = null;
+      const put = (x, y) => { a.style.transform = "translate(" + x + "px," + y + "px)"; };
+      const pos = (e) => [e.clientX - sx, e.clientY - sy];
+      a.addEventListener("pointerdown", (e) => {
+        if (fixed) return;
+        // starts 0.09em below the line, as set in the css; after that, wherever it was dropped
+        if (!at) at = [0, 0.09 * parseFloat(getComputedStyle(a).fontSize)];
+        on = true; sx = e.clientX - at[0]; sy = e.clientY - at[1];
+        try { a.setPointerCapture(e.pointerId); } catch (_) {}
+        e.preventDefault();
+      });
+      a.addEventListener("pointermove", (e) => {
+        if (on) put(...pos(e));
+      });
+      const drop = (e) => {
+        if (!on) return;
+        on = false;
+        at = pos(e);
+        const [x, y] = at;
+        fixed = Math.hypot(x, y) <= 6;
+        if (fixed) { put(0, 0); a.classList.add("fixed"); }
+        note.textContent = fixed ? "better!" : y < -6 ? "too far" : "nearly";
+        if (fixed) Sound.play("win");
+      };
+      a.addEventListener("pointerup", drop);
+      a.addEventListener("pointercancel", drop);
+    },
+
     init() {
+      this.initTitle();
       $("btn-play").addEventListener("click", () => Engine.start("gauntlet"));
       $("btn-daily").addEventListener("click", () => Engine.start("daily"));
       $("btn-next").addEventListener("click", () => Engine.start("daily"));
