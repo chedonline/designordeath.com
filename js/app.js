@@ -8,7 +8,7 @@
   // if not, the page is still readable, it just won't animate.
   const ok = "PointerEvent" in window && "requestAnimationFrame" in window;
   if (!ok) {
-    const b = document.getElementById("btn-play");
+    const b = document.getElementById("btn-daily");
     if (b) { b.textContent = "Unsupported browser"; b.disabled = true; }
     return;
   }

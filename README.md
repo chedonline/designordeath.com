@@ -2,7 +2,7 @@
 
 **WarioWare for design** — rapid-fire microgames, each testing one design instinct in ~5 seconds, at escalating speed. Miss three and you're dead.
 
-Refined design-nerd aesthetic. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
+The look: black type on paper, marked up in red pen. Each miss draws another part of the skull. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
 
 ## Run it
 
@@ -21,7 +21,9 @@ Daily results live in localStorage (`dod_daily`), saved after each game, so leav
 
 ```
 index.html          3 screens (home / play / over) + script order
-css/style.css        refined dark theme + juice
+css/style.css        the red pen look: paper, ink, one red
+fonts/               Archivo and Reenie Beanie, self-hosted (OFL)
+js/pen.js            the red pen: rings, ticks, crosses and the skull
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
 js/engine.js         Engine state machine (owns the clock + scoring)
 js/daily.js          Daily Death: the day's run, saved results, streak, share text
