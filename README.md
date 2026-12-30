@@ -40,7 +40,7 @@ data/content.js      DOD_CONTENT — per-microgame content pools
 
 ## Adding a poster game
 
-This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
+This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). Handles and sliders (Slice, the color games) wait for every one to be set and let go. No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
 
 ## Adding any other microgame
 

@@ -11,6 +11,7 @@
      hold              true when letting go is not the answer yet: the game calls done
      pick(i)           tap games (tap: true): anything with data-pick is a hotspot
      step(d)           keyboard and d-pad, when a game moves in whole steps
+     knobs             color games: labelled sliders, from knob(); move is unused then
      press()           games of timing: every tap calls it; true means that settles it.
                        make's third argument settles it from inside
      solve()           test hook: put everything right
@@ -56,16 +57,30 @@ const toHex = (o) => {
 const mixLab = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/* A color you steer with a finger: up and down is light and dark, sideways runs
-   along one line of hue. It reads its own true color back, so what is judged is
-   what was on screen. */
+/* A color set with two sliders: hue, along one line through the color wheel, and
+   lightness. It reads its own true color back, so what is judged is what was on
+   screen. */
 function steer(goal, way, start) {
   let u = start[0], v = start[1];
   const lab = () => [goal[0] + v, goal[1] + way[0] * u, goal[2] + way[1] * u];
   // names whichever of lightness and hue throws it off most
   const slip = () => { const p = toLab(toHex(lab())), q = toLab(toHex(goal)), l = p[0] - q[0]; return apart(p, q) < 0.014 ? "no visible difference" : Math.abs(l) > Math.hypot(p[1] - q[1], p[2] - q[2]) ? (l < 0 ? "too dark" : "too light") : "the hue is off"; };
   return { slip, hex: () => toHex(lab()), off: () => apart(toLab(toHex(lab())), toLab(toHex(goal))),
-    move(dx, dy) { u = clamp(u + dx * 0.0011, -0.2, 0.2); v = clamp(v - dy * 0.0011, -0.22, 0.22); } };
+    knobs(rng, show) { return [knob(rng, "Hue", () => u, (n) => { u = n; show(); }, (n) => toHex([goal[0] + v, goal[1] + way[0] * n, goal[2] + way[1] * n]), 0, 0.14),
+      knob(rng, "Lightness", () => v, (n) => { v = n; show(); }, (n) => toHex([goal[0] + n, goal[1] + way[0] * u, goal[2] + way[1] * u]), 0, 0.14)]; } };
+}
+/* One slider. Its range is shifted by chance, so the middle is never a hint. at()
+   and to() work in shares of the track, 0 to 1; color(t) is the color at t. */
+function knob(rng, label, get, put, hex, goal, half) {
+  const now = get(), lo = Math.max(goal, now) - half * 0.88, hi = Math.min(goal, now) + half * 0.88, mid = range(rng, Math.min(lo, hi), Math.max(lo, hi)), val = (t) => mid + (t * 2 - 1) * half;
+  return { label, at: () => clamp((get() - mid) / half / 2 + 0.5, 0, 1), to: (t) => put(val(clamp(t, 0, 1))), color: (t) => hex(val(t)) };
+}
+
+/* The one mark for "drag me": a ring with three grip lines, set across the way it moves. */
+function handle(p, ink, fill, sideways) {
+  const g = add(p, "g", { style: "cursor:" + (sideways ? "ew" : "ns") + "-resize" }), d = [-6, 0, 6].map(k => sideways ? "M" + k + " -6V6" : "M-6 " + k + "H6").join("");
+  const ring = add(g, "circle", { r: 17, fill, stroke: ink, "stroke-width": PEN }), grip = add(g, "path", { d, stroke: ink, "stroke-width": PEN, "stroke-linecap": "round", fill: "none" });
+  return { put(x, y) { set(g, { transform: "translate(" + x + " " + y + ")" }); }, hold(on) { set(ring, { fill: on ? ink : fill }); set(grip, { stroke: on ? fill : ink }); } };
 }
 
 let uid = 0;   // several stages can share a page, and ids must not
@@ -109,7 +124,7 @@ const POSTERS = [
       add(g, "circle", { r: 34 }); return g; };
     const top = flower(140, toHex(goal)), low = flower(420, c.hex());
     [[140, 0], [420, 1]].forEach(([y, i]) => add(st, "circle", { cx: 195, cy: y, r: 19, fill: (i === 1) === flip ? p.a : p.b }));
-    return { move(dx, dy) { c.move(dx, dy); set(low, { fill: c.hex() }); },
+    return { move() {}, knobs: c.knobs(rng, () => set(low, { fill: c.hex() })),
       solve() { c.off = () => 0; c.hex = () => toHex(goal); set(low, { fill: toHex(goal) }); },
       finish() {
         const off = c.off();
@@ -179,7 +194,7 @@ const POSTERS = [
     const nb = [cols[k + 1][1] - cols[k - 1][1], cols[k + 1][2] - cols[k - 1][2]], l = Math.hypot(...nb) || 1;
     let c; for (let t = 0; t < 50; t++) { c = steer(goal, [-nb[1] / l, nb[0] / l], [either(rng) * range(rng, 0.09, 0.13), either(rng) * range(rng, 0.07, 0.11)]); if (c.off() > 0.08) break; }
     set(rings[k], { fill: c.hex() });
-    return { move(dx, dy) { c.move(dx, dy); set(rings[k], { fill: c.hex() }); }, solve() { c.off = () => 0; set(rings[k], { fill: toHex(goal) }); },
+    return { move() {}, knobs: c.knobs(rng, () => set(rings[k], { fill: c.hex() })), solve() { c.off = () => 0; set(rings[k], { fill: toHex(goal) }); },
       finish() { const off = c.off(), r = R(k), q = R(k - 1);
         if (off > 0.014) { const h = add(st, "path", { fill: toHex(goal), d: "M195 " + (cy - r) + "A" + r + " " + r + " 0 0 1 " + (195 + r) + " " + cy + "H" + (195 + q) + "A" + q + " " + q + " 0 0 0 195 " + (cy - q) + "Z" }); h.style.animation = "fade .5s"; }
         return { r: off / 0.042, note: c.slip(), key: off > 0.014 ? "Left is yours. Right is the sunset." : "The sky just works." }; } };
@@ -286,9 +301,9 @@ const POSTERS = [
     const cord = add(st, "line", { stroke: INK, "stroke-width": PEN, y1: 0, y2: by }), rig = add(st, "g", {});
     const bar = add(rig, "line", { stroke: INK, "stroke-width": PEN, "stroke-linecap": "round" }), pcs = items.map(o => { const g = add(rig, "g", {}); add(g, "line", { stroke: INK, "stroke-width": PEN, y2: o.y });
       const s = o.r, q = o.kind === 0 ? add(g, "circle", { cy: o.y + s, r: s }) : o.kind === 1 ? add(g, "path", { d: "M" + -s * 1.3 + " " + o.y + "h" + s * 2.6 + "a" + s * 1.3 + " " + s * 1.3 + " 0 0 1 " + -s * 2.6 + " 0Z" }) : add(g, "rect", { x: -s * 0.8, y: o.y, width: s * 1.6, height: s * 1.6 }); set(q, { fill: o.c }); return g; });
-    const knob = add(st, "circle", { r: 9, cy: by, fill: PAPER, stroke: INK, "stroke-width": PEN });
+    const grip = handle(st, INK, PAPER, true);
     const tilt = (a) => { const hx = x0 + h, c = Math.cos(a), s = Math.sin(a), at = (x) => [hx + (x - h) * c, by + (x - h) * s], p = at(0), q = at(L);
-      set(cord, { x1: hx, x2: hx }); set(knob, { cx: hx }); set(bar, { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }); items.forEach((o, i) => { const v = at(o.x); pcs[i].setAttribute("transform", "translate(" + v + ")"); }); };
+      set(cord, { x1: hx, x2: hx }); grip.put(hx, by); set(bar, { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }); items.forEach((o, i) => { const v = at(o.x); pcs[i].setAttribute("transform", "translate(" + v + ")"); }); };
     tilt(0);
     return { move(dx) { h = clamp(h + dx, 6, L - 6); tilt(0); }, solve() { h = com; tilt(0); },
       finish() { const d = h - com, end = clamp(-d * 0.0065, -0.38, 0.38), t0 = performance.now();
@@ -348,7 +363,7 @@ POSTERS.push(
     const face = [[152, 214, 17, 27], [238, 214, 17, 27], [195, 288, 15, 21]].map(e => add(st, "ellipse", { cx: e[0], cy: e[1], rx: e[2], ry: e[3] }));
     const arms = [["M78 296c-34 4-56 28-50 54 4 14 20 12 24 0 4-12 14-16 30-14Z"], ["M312 296c34 4 56 28 50 54-4 14-20 12-24 0-4-12-14-16-30-14Z"]].map(d => add(st, "path", { d: d[0], fill: p.g }));
     const show = () => { const h = toHex(lab(l)); [bg, ...face].forEach(n => set(n, { fill: h })); }; show();
-    return { move(dx, dy) { l = clamp(l - dy * 0.0013, 0.2, 0.98); show(); }, solve() { l = best; show(); },
+    return { move() {}, knobs: [knob(rng, "Lightness", () => l, (n) => { l = clamp(n, 0.1, 0.99); show(); }, (n) => toHex(lab(clamp(n, 0.1, 0.99))), best, 0.24)], solve() { l = best; show(); },
       finish() { const d = real(l) - want, gray = (v) => toHex([v, 0, 0]);
         [bg, ...face, body, ...arms].forEach(n => { n.style.transition = "fill .8s"; n.style.fill = n.getAttribute("fill"); }); bg.getBoundingClientRect();
         [bg, ...face].forEach(n => { n.style.fill = gray(real(l)); }); [body, ...arms].forEach(n => { n.style.fill = gray(want); });
@@ -394,7 +409,7 @@ POSTERS.push(
     const both = (fill) => { const g = add(st, "g", { "clip-path": "url(#" + id + "a)" }); return add(g, "path", { d: fish, transform: t2, fill }); };
     const l = Math.hypot(goal[1], goal[2]) || 1; let c; for (let t = 0; t < 60; t++) { c = steer(goal, [-goal[2] / l, goal[1] / l], [wild(rng, 0.08, 0.13), wild(rng, 0.07, 0.13)]); if (c.off() > 0.095) break; }
     const mid = both(c.hex()); [[t1, -118], [t2, -118]].forEach(([t, x]) => { const g = add(st, "g", { transform: t }); add(g, "circle", { cx: x, cy: -16, r: 8, fill: INK }); });
-    return { move(dx, dy) { c.move(dx, dy); set(mid, { fill: c.hex() }); }, solve() { c.off = () => 0; set(mid, { fill: mul }); },
+    return { move() {}, knobs: c.knobs(rng, () => set(mid, { fill: c.hex() })), solve() { c.off = () => 0; set(mid, { fill: mul }); },
       finish() { const off = c.off(); if (off > 0.016) { const g = add(st, "g", { "clip-path": "url(#" + id + "h)" }), n = both(mul); g.appendChild(n.parentNode); g.style.animation = "fade .6s"; }
         return { r: off / 0.05, note: c.slip(), key: off > 0.016 ? "Left is yours. Right is what glass would do." : "Now it is glass." }; } }; } },
 
@@ -534,18 +549,18 @@ POSTERS.push(
     const big = Math.max(...loops.map(p => Math.abs(area(p)))), sum = (f) => loops.reduce((t, p) => t + (Math.abs(area(p)) === big ? 1 : -1) * Math.abs(area(f(p))), 0), all = sum(p => p), share = () => sum(above) / all;
     do { y[0] = range(rng, 80, 480); y[1] = range(rng, 80, 480); } while (Math.abs(share() - 0.5) < 0.12 || share() < 0.05 || share() > 0.95 || Math.abs(y[0] - y[1]) < 40);
     const ui = add(st, "g", {}), P = { stroke: o.ink, "stroke-width": PEN, "stroke-linecap": "round", fill: "none" };
-    add(ui, "path", { ...P, d: "M" + L + " 48V500M" + R + " 48V500", opacity: 0.35 }); const line = add(ui, "path", P), dot = [L, R].map(x => add(ui, "circle", { ...P, cx: x, r: 15, fill: o.f, style: "cursor:ns-resize" }));
+    add(ui, "path", { ...P, d: "M" + L + " 48V500M" + R + " 48V500", opacity: 0.35 }); const line = add(ui, "path", P), dot = [L, R].map(() => handle(ui, o.ink, o.f));
     add(st, "text", { x: 20, y: 540, "font-family": "Archivo", "font-size": 13, fill: o.ink }, o.cap);
-    const show = () => { set(line, { d: "M" + (L + 15) + " " + lineAt(L + 15) + "L" + (R - 15) + " " + lineAt(R - 15) }); dot.forEach((d, i) => set(d, { cy: y[i] })); }; show();
+    const show = () => { set(line, { d: "M" + (L + 17) + " " + lineAt(L + 17) + "L" + (R - 17) + " " + lineAt(R - 17) }); dot.forEach((d, i) => d.put(i ? R : L, y[i])); }; show();
     const held = new Map(), used = [false, false]; let on = 0, rest;
     const slide = (i, dy) => { y[i] = clamp(y[i] + dy, 48, 500); used[i] = true; show(); };
     return { hold: true,
       // a finger anywhere on the left half has the left handle, and the same on the right
-      grab(x, _, f) { clearTimeout(rest); const i = x < 195 ? 0 : 1; held.set(f, i); set(dot[i], { fill: o.ink }); },
-      move(dx, dy, f) { if (held.has(f)) slide(held.get(f), dy); else { if (Math.abs(dx) > Math.abs(dy)) { on = dx > 0 ? 1 : 0; dot.forEach((d, i) => set(d, { fill: i === on ? o.ink : o.f })); } else slide(on, dy); } },
+      grab(x, _, f) { clearTimeout(rest); const i = x < 195 ? 0 : 1; held.set(f, i); dot[i].hold(true); },
+      move(dx, dy, f) { if (held.has(f)) slide(held.get(f), dy); else { if (Math.abs(dx) > Math.abs(dy)) { on = dx > 0 ? 1 : 0; dot.forEach((d, i) => d.hold(i === on)); } else slide(on, dy); } },
       move2(_, dy) { slide(1, dy); }, two: (dx, dy) => { slide(0, dy); },
       // both ends set and nobody touching: a short beat to change your mind, then it cuts
-      drop(f) { const i = held.get(f); held.delete(f); if (i != null) set(dot[i], { fill: o.f }); if (!held.size && used[0] && used[1]) rest = setTimeout(done, 900); },
+      drop(f) { const i = held.get(f); held.delete(f); if (i != null) dot[i].hold(false); if (!held.size && used[0] && used[1]) rest = setTimeout(done, 900); },
       solve() { let lo = -200, hi = 760; const t = y[1] - y[0]; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; y[0] = m; y[1] = m + t; if (share() > 0.5) hi = m; else lo = m; } show(); },
       finish() { clearTimeout(rest); const s = share(); whole.remove(); ui.remove();
         const a = [0, lineAt(0)], b = [W, lineAt(W)], l = Math.hypot(W, b[1] - a[1]), n = [(b[1] - a[1]) / l, -W / l];
@@ -608,11 +623,12 @@ POSTERS.push(
 
 /* ---- into the engine: input, clock, judging ---- */
 // One gesture each: a tap is the answer, or a drag is, the moment you let go.
-const how = { typo: "drag right to open the gap", liar: "drag: up is lighter, sideways shifts the hue", join: "drag up or down", transplant: "tap a tail", sunset: "drag: up is lighter, sideways shifts the hue",
+const how = { typo: "drag right to open the gap", join: "drag up or down", transplant: "tap a tail",
   lamp: "drag the lamp", widow: "drag sideways to change the width", register: "drag the pink, the blue moves the other way", balance: "drag the string along the bar",
-  proofread: "tap the word", impostor: "tap the letter", ghost: "drag up for lighter, down for darker", yolk: "drag up to grow it, down to shrink it", weight: "drag sideways: thinner, thicker",
-  glass: "drag: up is lighter, sideways shifts the hue", butterfly: "drag the outlined spot", hang: "drag the first line", pencils: "drag it to its place", bounce: "drag the bright ball",
+  proofread: "tap the word", impostor: "tap the letter", yolk: "drag up to grow it, down to shrink it", weight: "drag sideways: thinner, thicker",
+  butterfly: "drag the outlined spot", hang: "drag the first line", pencils: "drag it to its place", bounce: "drag the bright ball",
   slice: "drag both ends. Let go and it cuts", pump: "tap fast, then slow. Stop when it fits", chameleon: "tap anywhere" };
+const COLOR = ["liar", "sunset", "glass", "ghost"];
 const FONTS = ["700 40px Archivo", '27px "Young Serif"', '40px "Playfair Italic"', '40px "Playfair Bold"'];
 FONTS.forEach(f => document.fonts.load(f));
 
@@ -623,15 +639,38 @@ function poster(game) {
       box.className = "po"; say.className = "po-say"; hint.className = "po-how"; say.textContent = game.say;
       const hands = ctx.input !== "pointer", pad = ctx.input === "pad";
       const press = game.id === "pump" || game.id === "chameleon";
-      if (hands && game.id === "slice") hint.textContent = pad ? "one stick for each end · Ⓐ to cut" : "left and right pick an end, up and down move it · Enter to cut";
+      if (!how[game.id]) hint.textContent = "";
+      else if (hands && game.id === "slice") hint.textContent = pad ? "one stick for each end · Ⓐ to cut" : "left and right pick an end, up and down move it · Enter to cut";
       else if (hands && press) hint.textContent = how[game.id].replace(/tap( anywhere)?/, pad ? "press Ⓐ" : "press Enter");
       else hint.textContent = how[game.id].replace(/\b(tap|drag)\b/, (w) => !hands ? w : w === "tap" ? (pad ? "stick to" : "arrows to") : (pad ? "stick:" : "arrows:")) + (hands ? (pad ? " · Ⓐ to set" : " · Enter to set") : "");
       const art = document.createElementNS(NS, "svg"); set(art, { viewBox: "0 0 390 560", class: "po-art", "data-game": game.id, role: "img", "aria-label": game.say });
       box.append(say, art, hint); stage.appendChild(box);
       let live = null, settled = false, touched = false, gone = false, far = 0, trail = [];
       const down = new Map();   // each finger on the art, and where it last was
+      // The color games: labelled sliders under the poster, each painted with the colors it
+      // leads to. When every one is set and let go, a short beat, then that is the answer.
+      const sliders = document.createElement("div"); sliders.className = "po-knobs"; let rest;
+      const colored = COLOR.includes(game.id); if (colored) { box.classList.add("po-color"); hint.replaceWith(sliders); }
+      let paint = () => {}, slide = () => {};
+      function panel() {
+        const held = new Map(), used = new Set(), K = live.knobs;
+        const rows = K.map((k, i) => {
+          const row = document.createElement("div"), name = document.createElement("span"), track = document.createElement("div"), dot = document.createElement("i");
+          row.className = "po-knob"; name.textContent = k.label; if (hands) name.append(i || K.length === 1 ? " ↑↓" : " ←→"); track.append(dot); row.append(name, track); sliders.append(row);
+          const at = (e) => { const b = track.getBoundingClientRect(); return (e.clientX - b.left) / b.width; };
+          row.addEventListener("pointerdown", (e) => { if (settled || held.has(i)) return; const t = at(e), near = Math.abs(t - k.at()) * track.offsetWidth < 28; held.set(i, [e.pointerId, near ? t - k.at() : 0, k.at(), e.timeStamp]); clearTimeout(rest); if (!near) slide(i, t); try { row.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+          row.addEventListener("pointermove", (e) => { const h = held.get(i); if (h && h[0] === e.pointerId) slide(i, at(e) - h[1]); });
+          const up = (e) => { const h = held.get(i); if (!h || h[0] !== e.pointerId) return; held.delete(i); if (!held.size && used.size === K.length && !settled) rest = setTimeout(finish, 900); };
+          row.addEventListener("pointerup", up); row.addEventListener("pointercancel", up);
+          return { track, dot };
+        });
+        paint = () => rows.forEach((r, i) => { const k = K[i]; r.track.style.background = "linear-gradient(90deg," + Array.from({ length: 9 }, (_, n) => k.color(n / 8)).join() + ")"; r.dot.style.left = k.at() * 100 + "%"; });
+        slide = (i, t) => { if (settled) return; if (Math.abs(t - K[i].at()) > 0.002) { touched = true; used.add(i); } K[i].to(t); paint(); };
+        paint();
+      }
+
       // type is measured to the pixel, so the poster waits for its fonts
-      const begin = () => { if (gone || live) return; live = game.make(art, ctx.rng, finish); poster.live = live; };
+      const begin = () => { if (gone || live) return; live = game.make(art, ctx.rng, finish); poster.live = live; if (live.knobs) panel(); };
       const needs = FONTS.filter(f => !document.fonts.check(f)).map(f => document.fonts.load(f)); if (game.wait) needs.push(...game.wait());
       if (needs.length) Promise.all(needs).then(begin, begin); else begin();
 
@@ -642,7 +681,7 @@ function poster(game) {
         if (live.press) { press_(); e.preventDefault(); return; }
         const p = e.target.closest("[data-pick]");
         if (p) { live.pick(+p.dataset.pick); finish(); e.preventDefault(); return; }
-        if (live.tap) return;
+        if (live.tap || live.knobs) return;
         if (!live.hold && down.size) return;   // one finger, except in games with two handles
         const q = where(e); down.set(e.pointerId, q); far = 0; trail = []; if (live.grab) live.grab(q[0], q[1], e.pointerId);
         try { art.setPointerCapture(e.pointerId); } catch (_) {}
@@ -663,18 +702,18 @@ function poster(game) {
       const strict = Math.min(1.3, 0.7 + (ctx.difficulty - 1) * 0.15);
       function finish() {
         if (!live || settled || (live.ready && !live.ready())) return;
-        settled = true;
+        settled = true; clearTimeout(rest); sliders.classList.add("done");
         const f = live.finish();
         say.textContent = f.key; hint.textContent = "";
         ctx.judge(f.r * strict, f.note);
       }
       ctx.controls({
-        nudge(dx, dy, f) { if (!live || live.tap || live.step) return; if (live.two && f && !f.kx && !f.ky) { if (!settled) { touched = true; live.two(dx, dy); } } else go(dx, dy); },
+        nudge(dx, dy, f) { if (live && live.knobs) { const K = live.knobs, last = K.length - 1; if (dx) slide(0, K[0].at() + dx / 300); if (dy) slide(last, K[last].at() - dy / 300); return; } if (!live || live.tap || live.step) return; if (live.two && f && !f.kx && !f.ky) { if (!settled) { touched = true; live.two(dx, dy); } } else go(dx, dy); },
         nudge2: game.id === "slice" ? (dx, dy) => { if (live && !settled) { touched = true; live.move2(dx, dy); } } : undefined,
         step(dx, dy) { if (live && !settled && (live.tap || live.step)) { touched = true; (live.step || live.move)(dx || dy); } },
         confirm() { if (live && live.press) press_(); else finish(); }
       });
-      return { timeUp() { if (touched) finish(); }, destroy() { gone = true; poster.live = null; } };
+      return { timeUp() { if (touched) finish(); }, destroy() { gone = true; clearTimeout(rest); poster.live = null; } };
     } };
 }
 POSTERS.forEach(g => { window.MICROGAMES[g.id] = poster(g); });
