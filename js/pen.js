@@ -1,7 +1,11 @@
 /* DESIGN OR DEATH — the red pen.
-   Every hand-drawn mark in the game, as inline SVG strokes: the teacher's ring,
-   tick and cross, and the skull that gets one part per miss. Marks draw
-   themselves in (css: .pen path). They never appear on a puzzle being played. */
+   Every hand-drawn mark in the game, as inline SVG strokes: the teacher's ring
+   and tick, and the skull that gets one part per miss. A miss is a small skull,
+   never an X: beside a number an X reads as "times". Marks draw themselves in
+   (css: .pen path). They never appear on a puzzle being played.
+
+   It is one pen, so every mark has the same line, WIDTH px on screen, whatever
+   size it is drawn at. Call Pen.fit() after putting marks on the page. */
 (function () {
   "use strict";
 
@@ -18,10 +22,23 @@
     ["M31 79l1 22c12 4 26 4 38 0l0-21", "M44 86l0 17", "M57 86l1 17"]
   ];
 
+  const WIDTH = 2.5;
+
   window.Pen = {
+    // Undo each drawing's own scaling, so the line comes out WIDTH px wide.
+    fit() {
+      document.querySelectorAll("svg.pen").forEach((s) => {
+        const box = s.getBoundingClientRect(), v = s.viewBox.baseVal;
+        if (!s.clientWidth && !box.width) return;                  // on a hidden screen
+        const w = s.clientWidth || box.width, h = s.clientHeight || box.height;
+        s.style.setProperty("--pen", (WIDTH / Math.min(w / v.width, h / v.height)).toFixed(2));
+      });
+    },
     ring: () => svg("0 0 120 88", ["M58 6C22 8 3 24 4 46c1 25 27 38 60 36 33-2 54-17 52-41C114 17 88 2 50 9"], "pen-ring"),
     tick: () => svg("0 0 40 36", ["M5 20c4 3 7 7 9 12C19 20 27 10 36 4"], "pen-tick"),
-    cross: () => svg("0 0 36 36", ["M6 5c8 8 16 17 25 26", "M30 5C22 13 13 22 5 31"], "pen-cross"),
+    // A miss, small enough to sit beside a number: head, two eyes, two teeth.
+    miss: () => svg("0 0 48 52", ["M15 38C6 34 3 26 4 19 6 9 15 3 25 4 36 4 44 12 44 22 44 30 40 35 34 38l0 10c-6 2-13 2-19 0z",
+      "M16 21l1 4", "M32 21l0 4", "M25 41l0 7"], "pen-miss"),
 
     // misses: 0 to 3 parts in red over a faint outline. fresh: draw the newest in.
     skull(misses, fresh) {
@@ -34,4 +51,5 @@
       return s + "</svg>";
     }
   };
+  window.addEventListener("resize", () => window.Pen.fit());
 })();

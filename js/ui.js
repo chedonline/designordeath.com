@@ -10,6 +10,7 @@
     const screens = document.querySelectorAll(".screen");
     for (let i = 0; i < screens.length; i++) screens[i].classList.add("hidden");
     $(id).classList.remove("hidden");
+    Pen.fit();
   }
 
   // ---------- tiny sound kit (quiet, refined) ----------
@@ -126,6 +127,7 @@
       if (tier === "spot") v.firstChild.insertAdjacentHTML("beforeend", Pen.ring());
       v.dataset.tier = tier;
       $("screen-play").classList.add("judged");
+      Pen.fit();
     },
     clearVerdict() { $("screen-play").classList.remove("judged"); $("verdict").textContent = ""; },
 
@@ -133,6 +135,7 @@
     drawSkull(n) {
       $("skull").innerHTML = Pen.skull(n, n > misses);
       misses = n;
+      Pen.fit();
     },
 
     updateHUD(e) {
@@ -192,7 +195,7 @@
         [["span", gameName(s.ids[i])], ["b", r[0]], ["small", r[1]]].forEach(p => {
           const n = document.createElement(p[0]); n.textContent = p[1]; cell.appendChild(n);
         });
-        cell.insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.cross());
+        cell.insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.miss());
         grid.appendChild(cell);
       });
       $("share-box").classList.add("hidden");

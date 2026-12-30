@@ -46,9 +46,9 @@ body {
 /* ---------- the pen ---------- */
 .hand { font-family: "Reenie Beanie", "Segoe Print", cursive; font-weight: 400; color: var(--accent); letter-spacing: 0; }
 .pen { overflow: visible; }
-.pen path { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+.pen path { fill: none; stroke: var(--accent); stroke-width: var(--pen, 5); stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 1; animation: draw .35s ease-out calc(var(--i, 0) * .14s) backwards; }
-.pen-skull path { stroke-width: 6; animation: none; }
+.pen-skull path { animation: none; }
 .pen-skull .draw { animation: draw .32s ease-out calc(var(--i, 0) * .13s) backwards; }
 .pen-skull .ghost { stroke: var(--line); }
 @keyframes draw { from { stroke-dashoffset: 1; } }
@@ -78,14 +78,14 @@ body[data-input="pad"] .screen :focus, .screen :focus-visible { outline: 3px sol
 .t-line { display: block; position: relative; width: max-content; }
 .t-or { position: relative; display: inline-block; }
 .t-or .pen { position: absolute; left: -0.12em; top: 0.1em; width: 1.16em; height: 0.78em; }
-.t-or .pen path { stroke-width: 3.8; animation-delay: .35s; animation-duration: .5s; }
+.t-or .pen path { animation-delay: .35s; animation-duration: .5s; }
 .t-pick { position: absolute; left: 1.2em; top: 50%; font-size: 0.42em; line-height: 1; white-space: nowrap;
   transform: translate(1.7em, -45%) rotate(-5deg); }
 .t-a { display: inline-block; transform: translateY(0.09em); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .t-a:active { cursor: grabbing; }
 .t-a.fixed { cursor: default; transition: transform .15s ease; }
 .t-arrow { position: absolute; left: 1.32em; top: 0.98em; width: 0.42em; height: 0.2em; }
-.t-arrow path { stroke-width: 6; animation-delay: .8s; }
+.t-arrow path { animation-delay: .8s; }
 .t-note { position: absolute; left: 5.5em; top: 3.05em; font-size: 0.33em; line-height: 1; white-space: nowrap; transform: rotate(-3deg); }
 .menu { position: absolute; left: 5.5vw; right: 5.5vw; bottom: calc(52px + env(safe-area-inset-bottom)); }
 .mode { margin-top: 14px; }
@@ -132,7 +132,7 @@ body[data-pad="1"] .pad-only { display: block; }
 .grade strong { display: block; font-size: 60px; line-height: 0.8; }
 .grade-of { font-size: 28px; line-height: 0.8; margin: 12px 0 0 6px; }
 .ringed .pen { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ringed .pen path { stroke-width: 3; animation-delay: .25s; animation-duration: .5s; vector-effect: non-scaling-stroke; stroke-dasharray: none; animation: none; }
+.ringed .pen path { animation-delay: .25s; animation-duration: .5s; }
 #result-skull svg { height: 58px; width: 52px; }
 #result-skull:empty { display: none; }
 .is-dead .grade-of { display: none; }
@@ -142,7 +142,7 @@ body[data-pad="1"] .pad-only { display: block; }
 .cell b { font-size: 28px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 680; }
 .cell small { color: var(--muted); font-size: 12px; line-height: 1.25; }
 .cell .pen { position: absolute; right: 16px; top: 27px; width: 24px; height: 22px; }
-.cell .pen-cross { width: 19px; height: 19px; }
+.cell .pen-miss { width: 24px; height: 26px; top: 25px; }
 .share-box { width: 100%; margin-top: 10px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink);
   padding: 10px; font: inherit; font-size: 16px; resize: none; }
 .result .mode-line { margin-top: 12px; }
@@ -156,15 +156,13 @@ body[data-pad="1"] .pad-only { display: block; }
 .combo { font-weight: 600; font-size: 16px; }
 .score { font-size: 22px; font-weight: 680; letter-spacing: -0.01em; min-width: 1.6em; text-align: right; }
 .skull svg { display: block; width: 36px; height: 40px; }
-.skull .pen path { stroke-width: 7; }
 .quit { width: 44px; height: 44px; margin-left: -14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .quit:hover { color: var(--accent); }
 .hearts { display: flex; gap: 5px; }
 .pip { position: relative; width: 11px; height: 11px; border: 1.5px solid var(--line); }
 .pip[data-now] { border-color: var(--ink); }
 .pip[data-tier] { border-color: var(--ink); background: var(--ink); }
-.pip[data-tier="close"], .pip[data-tier="off"] { border-color: transparent;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><path d='M5 4c9 9 17 18 27 28M31 4C22 13 13 22 4 32' fill='none' stroke='%23d8232a' stroke-width='7' stroke-linecap='round'/></svg>") center / 15px no-repeat; }
+.pip[data-tier="close"], .pip[data-tier="off"] { border-color: var(--accent); background: var(--accent); border-radius: 50%; }
 
 /* the mark, in the Lock in button's place while the answer shows */
 .dock { display: grid; justify-items: center; align-items: center; margin-bottom: 16px; min-height: 64px; }
@@ -174,7 +172,6 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .verdict { display: flex; align-items: center; gap: 14px; visibility: hidden; }
 .verdict b { position: relative; font: 400 64px/0.8 "Reenie Beanie", "Segoe Print", cursive; color: var(--accent); padding: 6px 12px 4px; transform: rotate(-4deg); }
 .verdict b .pen { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); }
-.verdict b .pen path { vector-effect: non-scaling-stroke; stroke-width: 3; stroke-dasharray: none; animation: none; }
 .verdict strong { font: 400 36px/0.9 "Reenie Beanie", "Segoe Print", cursive; color: var(--accent); }
 .verdict span { font-size: 14px; color: var(--muted); }
 .judged .verdict { visibility: visible; }
@@ -387,11 +384,11 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 }
 .odd-tile:active { transform: scale(0.96); }
 
-/* choice games: the pen circles the right one and crosses out a wrong one */
-.pick-answer::after, .odd-answer::after, .pick-wrong::after, .odd-wrong::after { content: ""; position: absolute; inset: -16%; z-index: 1; pointer-events: none;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 128 96' preserveAspectRatio='none'><path d='M58 6C22 8 3 24 4 46c1 25 27 38 60 36 33-2 54-17 52-41C114 17 88 2 50 9' fill='none' stroke='%23d8232a' stroke-width='5' stroke-linecap='round'/></svg>") center / 100% 100% no-repeat; }
-.pick-wrong::after, .odd-wrong::after { inset: 4%;
-  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><path d='M5 4c9 9 17 18 27 28M31 4C22 13 13 22 4 32' fill='none' stroke='%23fbfaf7' stroke-width='6' stroke-linecap='round'/><path d='M5 4c9 9 17 18 27 28M31 4C22 13 13 22 4 32' fill='none' stroke='%23d8232a' stroke-width='3.5' stroke-linecap='round'/></svg>"); }
+/* choice games: the pen circles the right one, and a wrong one gets a skull */
+.mg-right .pen, .mg-wrong .pen { position: absolute; z-index: 1; pointer-events: none; }
+.mg-right .pen { inset: -16%; width: 132%; height: 132%; }
+.mg-wrong::after { content: ""; position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: var(--bg); }
+.mg-wrong .pen { left: 50%; top: 50%; width: 26px; height: 28px; margin: -14px -13px; }
 
 /* ---------- COLOR! / COMPLEMENT! / TRIAD! ---------- */
 .color-wrap { text-align: center; user-select: none; }

@@ -60,6 +60,12 @@
     hint.textContent = text;
     hint.classList.add("mg-teach");
   }
+  // Choice games: the pen rings the right one, and a wrong one gets a skull.
+  function markChoice(right, wrong) {
+    right.classList.add("mg-right"); right.insertAdjacentHTML("beforeend", Pen.ring());
+    if (wrong) { wrong.classList.add("mg-wrong"); wrong.insertAdjacentHTML("beforeend", Pen.miss()); }
+    Pen.fit();
+  }
   const RED_IS_YOURS = "Red is yours. Black is right.";
   // Hint wording follows whatever the player last touched.
   const how = (ctx, pointer, pad, keys) =>
@@ -472,8 +478,7 @@
           if (answered) return; answered = true;
           const won = i === correctIdx;
           setFocus(-1);
-          row.children[correctIdx].classList.add("pick-answer");
-          if (!won) row.children[i].classList.add("pick-wrong");
+          markChoice(row.children[correctIdx], won ? null : row.children[i]);
           const got = contrast(chips[i]), best = contrast(chips[correctIdx]);
           ctx.score(won ? 100 : Math.round(60 * got / best), got.toFixed(1) + " : 1 contrast");
         }
@@ -534,8 +539,7 @@
           if (answered) return; answered = true;
           const won = i === oddIdx;
           setFocus(-1);
-          grid.children[oddIdx].classList.add("odd-answer");
-          if (!won) grid.children[i].classList.add("odd-wrong");
+          markChoice(grid.children[oddIdx], won ? null : grid.children[i]);
           ctx.score(won ? 100 : 0, won ? delta + "° of hue apart" : "that one matched");
         }
         function setFocus(i) {
