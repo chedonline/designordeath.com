@@ -16,7 +16,7 @@ for scene in home sunset liar glass ghost slice balance; do
   xcrun simctl uninstall "$PHONE" "$ID" || true
   xcrun simctl install "$PHONE" "$APP"
   xcrun simctl launch "$PHONE" "$ID"
-  sleep "$([ "$scene" = home ] && echo 25 || echo 9)"
+  sleep "$([ "$scene" = home ] && echo 25 || echo 11)"
   xcrun simctl io "$PHONE" screenshot "$OUT/$scene.png"
 done
 cp /tmp/index.clean.html "$APP/public/index.html"
