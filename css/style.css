@@ -506,6 +506,15 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .po-say { padding: 2px 18px 10px; min-height: 62px; font-size: 21px; font-weight: 680; line-height: 1.16; letter-spacing: -.02em; text-wrap: balance; }
 .po-art { display: block; margin: 0 auto; width: min(100%, calc((100dvh - 256px) * 390 / 560)); height: auto; aspect-ratio: 390 / 560; overflow: hidden; touch-action: none; cursor: grab; }
 .po-how { height: 30px; padding-top: 8px; font-size: 14px; line-height: 1.2; text-align: center; }
+/* the color games: two sliders, each painted with the colors it leads to */
+.po-color .po-art { width: min(100%, calc((100dvh - 312px) * 390 / 560)); cursor: default; }
+.po-knobs { width: min(100%, 390px); margin: 6px auto 0; height: 80px; display: flex; flex-direction: column; justify-content: center; }
+.po-knob { display: flex; align-items: center; height: 40px; padding: 0 18px; touch-action: none; cursor: pointer; font-size: 15px; font-weight: 600; }
+.po-knob span { flex: 0 0 92px; }
+.po-knob div { position: relative; flex: 1; height: 14px; margin: 0 14px; }
+.po-knob i { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--bg); }
+.po-knob i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 14.5px; height: 14px; transform: translate(-50%, -50%); background: repeating-linear-gradient(90deg, var(--ink) 0 2.5px, transparent 2.5px 6px); }
+.po-knobs.done { visibility: hidden; }
 #screen-play:has(.po) .dock { margin-bottom: 0; min-height: 60px; }
 #screen-play:has(.po) .lock { display: none; }   /* the gesture is the answer */
 @keyframes write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
