@@ -26,9 +26,10 @@ Daily results live in localStorage (`dod_daily`), saved after each game, so leav
 ```
 index.html          3 screens (home / play / over) + script order
 css/style.css        the red pen look: paper, ink, one red
-fonts/               Archivo and Reenie Beanie, self-hosted (OFL)
-js/pen.js            the red pen: rings, ticks, crosses and the skull
+fonts/               Archivo, Reenie Beanie and Young Serif, self-hosted (OFL)
+js/pen.js            the red pen: rings, ticks and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
+js/posters.js        the poster games: full-color posters with one thing wrong
 js/engine.js         Engine state machine (owns the clock + scoring)
 js/daily.js          Daily Death: the day's run, saved results, streak, share text
 js/ui.js             screens, HUD, command flash, countdown, sound
@@ -36,7 +37,11 @@ js/app.js            boot(): feature check → wire UI → seed home
 data/content.js      DOD_CONTENT — per-microgame content pools
 ```
 
-## Adding a microgame
+## Adding a poster game
+
+This is the shape new games take. Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
+
+## Adding any other microgame
 
 Add an entry to `MICROGAMES` in `js/microgames.js`:
 
@@ -52,7 +57,7 @@ mygame: {
   }
 }
 ```
-The engine handles the timer, scoring, lives, and juice automatically. Endless picks it up at once. To put it in Daily Death, append a row to `POOLS` in `js/daily.js` starting on a future day; never edit an older row, or past days change. Use only `ctx.rng` for chance.
+The engine handles the timer, scoring, lives, and juice automatically. Endless and Daily Death both draw from the newest row of `POOLS`: append a row to `POOLS` in `js/daily.js` starting on a future day; never edit an older row, or past days change. Use only `ctx.rng` for chance.
 
 ## Deploy
 

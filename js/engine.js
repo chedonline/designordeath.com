@@ -133,7 +133,7 @@
         id = g.id;
         this.rng = Daily.rng(g);
       } else {
-        const ids = Object.keys(MICROGAMES);
+        const last = this.current && this.current.id, ids = Daily.pool().filter(x => x !== last);
         id = ids[Math.floor(this.rng() * ids.length)];
       }
       this.current = { id: id, game: MICROGAMES[id], api: null };
