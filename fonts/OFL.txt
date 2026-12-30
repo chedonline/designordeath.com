@@ -1,6 +1,7 @@
 Archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 Reenie Beanie: Copyright (c) 2010, James Grieshaber (james@typeco.com)
 Young Serif: Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)
+Playfair Display: Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display)
 
 The Q outlines in js/posters.js come from Playfair Display, Abril Fatface, Bodoni Moda, Chonburi, Libre Caslon Display,
 Cormorant Garamond, Archivo, Poppins, Roboto Slab, Rubik and Young Serif, all open licensed on Google Fonts.

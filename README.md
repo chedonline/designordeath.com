@@ -26,7 +26,7 @@ Daily results live in localStorage (`dod_daily`), saved after each game, so leav
 ```
 index.html          3 screens (home / play / over) + script order
 css/style.css        the red pen look: paper, ink, one red
-fonts/               Archivo, Reenie Beanie and Young Serif, self-hosted (OFL)
+fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
 js/pen.js            the red pen: rings, ticks and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
 js/posters.js        the poster games: full-color posters with one thing wrong
@@ -39,7 +39,7 @@ data/content.js      DOD_CONTENT — per-microgame content pools
 
 ## Adding a poster game
 
-This is the shape new games take. Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
+This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
 
 ## Adding any other microgame
 

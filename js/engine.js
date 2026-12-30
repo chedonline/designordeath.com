@@ -50,9 +50,11 @@
   // Cozy, not frantic (Charles, 2026-11-28): the clock is a long backstop, not the
   // game. You take your time, and you LOCK IN when you are sure.
   const BASE_MS = 30000, STEP_MS = 0, FLOOR_MS = 30000;  // countdown per round
+  // The poster games are one quick gesture ("you got to be fast", Charles, 2026-12-30).
+  const POSTER_MS = (d) => Math.max(8000, 14000 - d * 2000);
   const INTRO_MS = 700;                                  // command flash
   // Time to read the verdict. Longer when there is a slip to look at beside the answer.
-  const RESOLVE_MS = { gauntlet: [1000, 1800], daily: [1700, 2600] };
+  const RESOLVE_MS = { gauntlet: [1500, 2200], daily: [1800, 2600] };
   const SPEED_MAX = 50, COMBO_BONUS = 10, BASE_POINTS = 100;
 
   // Eye score out of 100. r = how far off, as a share of what the game allows:
@@ -162,7 +164,7 @@
         lose: () => this.onResult(0)
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
-      this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
+      this._duration = this.current.game.poster ? POSTER_MS(ctx.difficulty) : Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
       this.startTimer(this._duration);
     },
 
