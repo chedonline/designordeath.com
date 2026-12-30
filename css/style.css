@@ -16,6 +16,7 @@
   --muted: #5f5c56;
   --line: #cfcbc2;
   --panel: #ffffff;
+  --tile: #efece4;       /* one game's result */
   --accent: #d8232a;     /* the red pen */
   --good: #111111;       /* right is just black type, set properly */
   --maxw: 620px;
@@ -140,13 +141,14 @@ body[data-pad="1"] .pad-only { display: block; }
 #result-skull svg { height: 58px; width: 52px; }
 #result-skull:empty { display: none; }
 .is-dead .grade-of { display: none; }
-.result-grid { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: 8px 0 6px; border-top: 2px solid var(--ink); }
-.cell { position: relative; display: flex; flex-direction: column; padding: 9px 4px 10px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.result-grid { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 6px; margin: 8px 0 6px; }
+.cell { display: flex; flex-direction: column; padding: 9px 9px 10px; background: var(--tile); font-variant-numeric: tabular-nums; }
 .cell span { font-size: 13px; font-weight: 600; }
-.cell b { font-size: 28px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 680; }
+.cell b { position: relative; width: max-content; font-size: 30px; line-height: 1.15; letter-spacing: -0.03em; font-weight: 680; }
 .cell small { color: var(--muted); font-size: 12px; line-height: 1.25; }
-.cell .pen { position: absolute; right: 16px; top: 27px; width: 24px; height: 22px; }
-.cell .pen-miss { width: 24px; height: 26px; top: 25px; }
+/* the mark sits at the number's top right, like a footnote */
+.cell .pen { position: absolute; left: calc(100% + 5px); top: 4px; width: 15px; height: 14px; }
+.cell .pen-miss { width: 17px; height: 18px; top: 2px; }
 .share-box { width: 100%; margin-top: 10px; background: var(--panel); color: var(--ink); border: 2px solid var(--ink);
   padding: 10px; font: inherit; font-size: 16px; resize: none; }
 .result .mode-line { margin-top: 12px; }

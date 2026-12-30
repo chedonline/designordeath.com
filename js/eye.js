@@ -139,7 +139,7 @@
       if (r.length < 2) return "";
       const top = r[0], low = r[r.length - 1];
       return top.score === low.score ? "Dead even across the board today."
-        : "Sharpest today: " + top.name.toLowerCase() + ",\u00a0" + top.score + ". Weakest:\u00a0" + low.name.toLowerCase() + ",\u00a0" + low.score + ".";
+        : "Sharpest today:\u00a0" + top.name.toLowerCase() + ",\u00a0" + top.score + ". Weakest:\u00a0" + low.name.toLowerCase() + ",\u00a0" + low.score + ".";
     }
   };
 

@@ -241,7 +241,7 @@
         [["span", gameName(s.ids[i])], ["b", r[0]], ["small", r[1]]].forEach(p => {
           const n = document.createElement(p[0]); n.textContent = p[1]; cell.appendChild(n);
         });
-        cell.insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.miss());
+        cell.querySelector("b").insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.miss());
         grid.appendChild(cell);
       });
       $("result-skills").textContent = Eye.dayLine(day);
