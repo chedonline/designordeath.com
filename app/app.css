@@ -5,3 +5,13 @@ html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout
 .screen { padding-top: calc(12px + env(safe-area-inset-top)); }
 .title { top: calc(8px + env(safe-area-inset-top) + 2dvh); }
 #btn-pad, .pk-pill { display: none; }
+
+/* The poster games run edge to edge, so on a phone with a camera cut-out every
+   row above and below the picture gives up a little height. */
+#screen-play:has(.po) { padding-top: env(safe-area-inset-top); padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+#screen-play:has(.po) .hud { height: 34px; }
+#screen-play:has(.po) .dock { min-height: 44px; }
+#screen-play:has(.po) .countdown { margin-top: 4px; margin-bottom: 0; }
+.po-say { min-height: 58px; padding-bottom: 8px; }
+.po-how { height: 26px; padding-top: 6px; }
+.po-art { width: min(100%, calc((100dvh - 194px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 390 / 560)); }
