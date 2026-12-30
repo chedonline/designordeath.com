@@ -7,7 +7,8 @@
      finish()          reveals the answer. Returns { r, note, key }: r is how far
                        off as a share of what is allowed (0 perfect, 1 the edge
                        of a pass), note the short reading, key what to look at
-     grab(x, y)        a finger went down there
+     grab(x, y, f)     finger f went down there; move and drop carry f too
+     hold              true when letting go is not the answer yet: the game calls done
      pick(i)           tap games (tap: true): anything with data-pick is a hotspot
      step(d)           keyboard and d-pad, when a game moves in whole steps
      press()           games of timing: every tap calls it; true means that settles it.
@@ -505,43 +506,55 @@ POSTERS.push({ id: "proofread", command: "PROOFREAD!", say: "One mistake got pas
 const RED = "#d8232a", DOTS = { fill: "none", "stroke-width": PEN, "stroke-dasharray": "1 8", "stroke-linecap": "round" };
 const area = (p) => { let a = 0; p.forEach((q, i) => { const n = p[(i + 1) % p.length]; a += q[0] * n[1] - n[0] * q[1]; }); return a / 2; };
 let n3 = 0;
-const FOOD = [
-  { f: "#f6c6cf", c: "#8fae2f", d: "M188 96C232 92 246 130 244 172C242 214 318 246 322 338C326 426 264 474 190 472C112 470 62 420 68 342C74 262 138 242 146 186C152 140 146 100 188 96Z", cx: 195, cy: 300,
-    more: [["path", { d: "M192 104C190 84 196 66 212 54", stroke: "#5b3a1c", "stroke-width": 9, fill: "none", "stroke-linecap": "round" }], ["path", { d: "M202 78C224 44 268 44 290 62C268 88 230 96 202 78Z", fill: "#2f6b3c" }], ["path", { d: "M100 372C94 330 118 292 146 270", stroke: "#cfe07a", "stroke-width": 13, fill: "none", "stroke-linecap": "round" }]] },
-  { f: "#ffcf4a", c: "#4a2168", d: "M250 110C300 130 296 190 268 236C246 274 262 320 250 372C234 440 170 486 112 452C58 420 66 346 112 296C150 254 168 222 180 172C190 126 214 96 250 110Z", cx: 180, cy: 290,
-    more: [["path", { d: "M252 104C262 84 276 74 296 70", stroke: "#2f7d4a", "stroke-width": 15, fill: "none", "stroke-linecap": "round" }], ["path", { d: "M196 134C204 104 236 92 262 102C290 112 306 136 298 166C284 152 274 150 262 164C252 142 240 138 226 152C218 136 208 132 196 134Z", fill: "#2f7d4a" }], ["path", { d: "M104 400C92 362 120 326 144 304", stroke: "#8a5ab0", "stroke-width": 13, fill: "none", "stroke-linecap": "round" }]] },
-  { f: "#2c6e8f", c: "#e3a75a", d: "M150 108C206 84 262 118 258 176C256 214 244 232 268 268C316 318 328 396 274 442C218 488 118 472 92 402C74 350 106 312 116 272C124 236 96 216 98 174C100 142 120 120 150 108Z", cx: 195, cy: 290,
-    more: [[132, 150], [172, 134], [214, 148], [150, 190], [196, 184], [234, 190], [140, 236], [184, 228], [228, 238], [146, 290], [192, 278], [236, 292], [126, 340], [172, 330], [218, 338], [264, 344], [120, 392], [164, 384], [210, 392], [256, 394], [152, 434], [198, 442], [242, 436]].map(([x, y]) => ["path", { d: "M" + (x - 5) + " " + (y - 9) + "q10 8 4 20", stroke: "#a9692a", "stroke-width": 5, fill: "none", "stroke-linecap": "round" }]) }];
+// Museum objects cut out on flat color: Cleveland Museum of Art, Open Access (CC0).
+// c: the outline, holes included, as flat x, y lists in the object's own w by h box.
+const OBJECTS = [
+  { src: "art/ewer.webp", cap: "Wine ewer. Korea, 1100s", f: "#d9492e", ink: "#fff6e6", w: 330, h: 299.5,
+    c: [[13,29.5,7.5,39.5,2.5,53,0.5,63.5,0,79,9.5,100.5,22.5,120.5,26.5,130.5,29,133,36,146,42.5,169,44,181,46.5,187.5,46.5,192,51.5,208,58,218.5,60.5,229.5,67,245,72,253.5,78.5,262,85.5,268,100.5,284.5,109.5,292,119,296,129,298,163.5,298.5,205,294.5,222,290,234.5,282.5,242.5,275,246.5,266.5,250,263,252.5,254,262,237,270,214.5,277.5,204.5,284.5,198,290,190.5,293,182,300,168.5,301.5,163,302.5,125,303.5,117.5,307.5,105,310.5,98.5,315.5,91,319.5,86.5,329.5,78.5,329.5,76.5,319.5,73,303.5,71.5,299,74.5,292.5,81,286.5,89,279.5,103.5,274,121.5,272.5,132.5,271,136.5,269,132.5,267.5,125,262,108.5,257,96,241.5,65,235,55,222.5,39.5,206.5,24,197.5,18.5,183.5,15.5,140,16,132.5,17,127.5,19,119.5,20,116.5,21.5,105.5,33,104,33,100,30,97.5,24.5,95,21.5,94.5,13,91,5,87,1.5,81,0,65,5.5,59.5,6,55.5,5,49.5,6.5,46.5,8.5,44,8.5,41.5,11.5,30,16.5],[71,23.5,81.5,28,85,32,86,38,83,46.5,76.5,53.5,74,58,74,60.5,77.5,65,77.5,70,64,101,55,133.5,54.5,141,51.5,143,49,141,43,128,21,92.5,16,76,16,63,22,41.5,24.5,37.5,31,31.5,39,28,55,23.5]] },
+  { src: "art/jug.webp", cap: "Silver-gilt ewer. Paul Storr, London, 1815", f: "#1f3f8f", ink: "#fbf3dc", w: 271, h: 400,
+    c: [[32.5,4.5,21,11.5,13.5,19,5.5,31,1,44,0,50.5,0,59.5,2.5,72,8,86.5,14,98.5,28,123,36,134.5,37,137.5,36,139.5,39.5,141.5,43,146.5,49.5,162.5,49.5,169.5,46.5,170.5,44,174,41,175.5,39,178,38.5,181,39,186,43,193.5,46,196.5,47,206,52.5,209,55.5,213.5,59,213.5,61,217.5,64,220,66.5,229.5,69,232,71,247,75.5,262.5,81,276,90,294,105.5,317,119.5,328.5,115.5,333,115,335.5,116,337.5,119,339.5,126.5,342,124.5,346,103.5,351,94.5,355.5,89.5,360,88.5,364,89.5,369.5,89.5,386,92.5,389,103.5,393.5,120,397,139.5,399,160.5,399.5,178.5,398.5,197.5,396,215,391.5,220,389,224,385,224,375,225,373,224,370,225,367.5,225,361.5,223,357.5,219,354,213.5,351.5,189,345.5,186.5,342,188,340.5,192.5,339.5,197.5,336.5,198,332.5,194,328.5,194,327.5,202,321.5,213.5,309,223,294,237,263.5,243,244,245,234,245,226.5,246.5,224.5,249.5,204,250,186.5,252,174.5,251,162.5,246,150,238,141.5,233,138,233,134.5,229.5,134,227.5,132,225.5,128.5,225,125.5,220.5,122,222.5,117.5,225.5,98.5,232,85.5,242.5,77,252,73.5,262.5,74,267,77,269.5,77,270.5,74.5,268,69,268.5,65.5,265.5,61,251.5,56.5,240.5,57,230,59,221,65,213.5,62,211,59.5,196,59.5,195.5,59,197,58.5,193.5,54.5,194,51.5,196.5,49,196.5,46,195,43.5,190.5,41.5,184.5,40.5,168,40.5,164.5,36.5,170,30,169.5,26.5,166,21.5,166,20.5,169,18.5,165.5,15.5,164.5,13,161.5,11,156.5,11.5,154.5,14.5,154.5,16,151,17,150.5,19.5,153,20.5,152.5,23,149,28,149.5,32.5,153,35.5,151,38.5,149,40,141,39.5,124,42,120,46,120.5,50,118,50.5,113,47,111.5,43.5,112,40,114,37.5,116.5,39,117.5,38.5,117,35,115.5,33.5,110.5,33.5,107,29.5,103.5,30,102,27.5,99,25.5,97,26,95.5,28,98.5,29.5,99,31,97.5,33.5,95,35,91,28,90.5,24.5,85,15,81.5,10.5,75,5.5,64,1,58,0,45,0.5],[92,42.5,102.5,38.5,109.5,50.5,118.5,57.5,115.5,59,105.5,59,105,60.5,103,61,97.5,58.5,94,55],[51.5,18.5,58.5,19,63.5,21,69.5,26.5,71.5,32.5,69,36,69,37.5,72.5,41,72,47,73.5,52.5,73.5,57,79.5,68.5,83,71.5,84,78,88,81.5,92.5,81.5,97.5,79,102.5,79,112.5,74,114,76,115.5,85,115.5,94,114,103.5,110,113.5,105,121,96,129.5,86,136.5,78.5,139.5,72,144.5,70.5,142.5,69.5,142.5,66,146,64,146,61.5,144,55,135.5,53.5,131,54,129,52,128.5,49,125.5,40,106.5,25.5,81.5,19.5,64,20,48.5,22,41.5,26,34,31,28.5,37,24,43,21]] },
+  { src: "art/head.webp", cap: "Head of a youth. Roman Egypt, 1 to 100 CE", f: "#e9a83a", ink: "#2a1606", w: 260.5, h: 440,
+    c: [[101.5,1,71.5,10,62.5,17,60,18,53,24.5,45,27.5,28.5,46,25,53.5,17,66,13.5,74,4,83,3,93.5,6,100,4,111.5,0.5,121.5,0,127.5,1.5,139.5,2.5,142.5,5.5,146.5,6.5,152,6.5,158,3.5,163.5,3.5,168.5,9.5,189.5,12,193,15,193.5,17,195.5,17,211,21,221,22.5,234,26.5,240.5,34,247.5,38.5,248.5,43.5,247.5,47.5,248.5,49,250,57.5,272.5,69,292.5,71.5,311.5,71,317,68.5,321,56,333,46.5,347.5,41,351.5,39,358.5,39.5,368.5,47,384.5,48,397,51.5,412,57.5,425,62.5,428.5,72,431.5,76,431.5,90.5,435,110,438,126.5,439,161,439,171,438,176,436,184,430.5,187.5,427,191,421.5,201,401.5,202.5,396,214.5,372,220,358.5,220.5,354.5,219,352,219,350,220.5,347.5,222,340,219.5,332.5,216.5,329.5,205.5,327,210.5,284.5,217.5,267.5,222.5,245,228.5,244.5,235,241.5,242,232,244.5,227,245,213,248,207.5,254.5,190.5,259.5,168,260,156.5,253.5,142,254.5,137.5,257.5,133.5,257.5,128.5,249.5,111.5,247.5,87,242,73.5,238.5,68,234,55.5,229.5,46.5,217.5,29,212,23.5,206.5,21.5,204,18,197.5,12.5,193.5,12,191,10.5,185.5,10.5,179,9,167.5,4,161,3.5,155,1,134.5,0,128.5,0.5,125.5,2,110.5,0.5]] },
+  { src: "art/gauntlet.webp", cap: "Gauntlet. Austria or Germany, about 1490", f: "#f0a9b8", ink: "#3c0f1c", w: 323, h: 430,
+    c: [[275.5,1,272.5,0.5,268.5,2,253,11,237.5,22,207,46.5,187.5,67.5,181,79,176,91.5,173.5,101.5,171.5,118,165,141.5,163,146,161,148,159.5,147.5,158.5,148.5,159.5,151,157,154,154,163.5,150,168,151.5,171.5,143.5,187,141,189.5,133.5,190,131,191.5,126.5,200.5,123,201.5,120,205.5,111,210,104.5,211,78,222,75.5,222.5,73.5,221.5,67.5,221.5,62,223.5,55.5,224.5,47,228,42,234,29.5,255.5,25.5,256,22,261,21.5,266.5,22.5,268.5,21,272,24.5,270,25,271.5,22,278,16.5,279.5,13.5,285,13.5,287.5,15.5,290.5,15,294.5,16,296,10.5,308.5,8,317,2,323,1,326.5,1.5,333,3.5,336.5,3.5,340.5,0.5,353,1,356,23,380.5,30,391.5,47,404,58.5,410,65.5,412.5,82.5,422.5,91.5,425,103,424.5,110,425.5,125.5,429.5,131.5,429.5,138.5,426,143,420.5,150,401.5,166,369.5,170,365.5,180.5,349,187,342.5,200,325.5,207,310.5,208.5,309,210,309,212.5,311.5,216,319,211,323.5,199.5,345.5,195.5,360,195.5,365.5,197.5,370,185,383.5,179.5,391,179,393.5,180,396,178,403.5,180,405,188,405,199,400.5,205.5,395,220.5,379.5,224.5,374,229.5,373,236.5,369.5,239.5,367,241,363.5,241.5,346,244.5,340,251.5,332.5,261,328.5,268.5,329.5,276,329,280,326,280,323,277.5,319.5,271,315.5,263.5,314,262.5,313,242,312,232.5,314.5,228.5,316.5,228,308,226.5,305.5,225.5,300.5,226,291,225,287,228.5,280.5,233,276,234,273,239,267,240,262,242.5,258.5,243,254,247,249.5,249.5,235,253,227.5,265,210.5,273.5,202,276.5,194.5,291.5,173.5,311.5,153.5,315.5,152,319.5,141,322.5,119.5,320.5,100,318.5,91,316,85.5,316,82.5,300,44.5,294.5,35.5,283.5,13]] },
+  { src: "art/bird.webp", cap: "Bird vessel. Iran, 1100s", f: "#f2d9b8", ink: "#1d2a20", w: 310, h: 420,
+    c: [[248,2.5,236.5,0,225.5,0.5,219,2,206,8.5,195.5,17,186,26.5,177,37.5,163,57,144,86,128,106.5,105,127.5,82.5,141,61.5,150.5,40,165.5,28.5,177,23.5,183.5,8.5,207,3,221,1,233.5,1,241.5,0,243.5,0,254,2,259,2,302,3,306,6,310,14.5,313,24.5,311.5,37.5,307,56.5,297,72,302.5,81,307.5,83.5,307.5,92,311,114,315,117,316.5,119,329,119,338,120,340,121,365.5,123.5,369.5,125,390.5,123,391.5,116,389.5,96,381.5,89.5,378,75,375,68,376.5,67,378,67,383,69,387.5,76.5,393.5,86,397.5,97.5,400.5,105,405.5,109.5,407,110.5,408,110,410.5,111.5,413.5,118,416.5,127,418,144,417,159,419,174,419,178.5,416,177.5,411.5,173,407.5,174.5,404,174.5,400,173.5,398.5,164.5,397,158,397,152.5,395,152,388.5,151,386.5,151,378.5,152,377.5,182,381.5,190.5,383.5,198,387.5,196,389.5,195.5,392,205.5,396.5,228,396,247,398.5,257,398.5,259.5,395,258.5,391,252,386.5,254,383.5,254,379.5,252,377.5,235.5,376.5,233.5,374,231.5,350.5,234.5,346,233.5,315,234,302,237.5,299,249,293,261,284.5,269,276.5,274,270,278.5,261.5,282.5,250.5,282,249.5,283,248,284.5,239,284.5,220,280,199,274,186.5,268,169,264,160.5,248.5,116.5,243,88.5,262,80,275,76.5,285,78,300,83,306.5,83,308.5,80.5,308.5,76,309.5,74,306.5,67.5,301,60,293,51,286,45,283.5,36.5,278,32,277,28.5,270.5,18,258,7],[202.5,310,203.5,311,204,319.5,203.5,333.5,204.5,346,207,349,208,355,207.5,372.5,205,373,191.5,369,165.5,365,153,365,152,364,153,355.5,152,342,153,322,155.5,319.5,161,317.5]] }];
+OBJECTS.forEach(o => { const i = new Image(); i.src = o.src; o.img = i; });
 
 POSTERS.push(
-{ id: "slice", command: "SLICE!", say: "Two people, one lunch. Cut it exactly in half, in one swipe.",
-  make(st, rng) {
-    const o = choose(rng, FOOD), turn = range(rng, -34, 24), id = "s" + n3++; add(st, "rect", { width: W, height: H, fill: o.f });
-    const t = "rotate(" + turn + " " + o.cx + " " + o.cy + ") translate(" + (195 - o.cx) + " " + (285 - o.cy) + ")";
-    const draw = (p) => { const g = add(p, "g", { transform: t }); add(g, "path", { d: o.d, fill: o.c }); o.more.forEach(m => add(g, m[0], m[1])); return g; }, whole = draw(st);
-    const path = whole.firstChild, len = path.getTotalLength(), a = turn * Math.PI / 180, dx0 = 195 - o.cx, dy0 = 285 - o.cy;
-    const poly = Array.from({ length: 240 }, (_, i) => { const q = path.getPointAtLength(i / 240 * len), x = q.x + dx0 - o.cx, y = q.y + dy0 - o.cy; return [o.cx + x * Math.cos(a) - y * Math.sin(a), o.cy + x * Math.sin(a) + y * Math.cos(a)]; });
-    const all = Math.abs(area(poly)), knife = add(st, "path", { ...DOTS, stroke: INK });
-    let p = [20, 285], q = [20, 286], hand = false;
-    const side = (z) => (q[0] - p[0]) * (z[1] - p[1]) - (q[1] - p[1]) * (z[0] - p[0]);
-    // the part of the food on one side of the cut
-    const part = (k) => { const out = []; poly.forEach((u, i) => { const v = poly[(i + 1) % poly.length], su = side(u) * k, sv = side(v) * k; if (su >= 0) out.push(u); if (su * sv < 0) { const m = su / (su - sv); out.push([u[0] + (v[0] - u[0]) * m, u[1] + (v[1] - u[1]) * m]); } }); return out; };
-    const share = () => Math.abs(area(part(1))) / all, ends = () => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[0] - p[0]) / l * 900, y = (q[1] - p[1]) / l * 900; return [[p[0] - x, p[1] - y], [p[0] + x, p[1] + y], [x / 900, y / 900]]; };
-    const show = () => { const e = ends(); set(knife, { d: "M" + e[0] + "L" + e[1] }); };
-    return { grab(x, y) { hand = true; p = [x, y]; q = [x, y]; },
-      move(dx, dy) { if (hand) { q = [q[0] + dx, q[1] + dy]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 12) show(); } else { p[0] = q[0] = clamp(p[0] + dx - dy, 0, 390); show(); } },
-      ready: () => { const s = share(), far = Math.hypot(q[0] - p[0], q[1] - p[1]); return (!hand || far > 60) && s > 0.04 && s < 0.96; },
-      miss() { knife.removeAttribute("d"); },
-      solve() { hand = false; let lo = 20, hi = 370; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; p = [m, 285]; q = [m, 286]; if (part(1).length && Math.abs(area(part(1))) / all > 0.5) hi = m; else lo = m; } show(); },
-      finish() {
-        const s = share(), e = ends(), n = [-e[2][1], e[2][0]]; whole.remove(); knife.remove();
-        [1, -1].forEach(k => { const c = add(add(st, "defs", {}), "clipPath", { id: id + k }), z = [k * n[0], k * n[1]]; add(c, "path", { d: "M" + e[0] + "L" + e[1] + "L" + [e[1][0] + z[0] * 900, e[1][1] + z[1] * 900] + "L" + [e[0][0] + z[0] * 900, e[0][1] + z[1] * 900] + "Z" });
-          const g = add(st, "g", {}); draw(add(g, "g", { "clip-path": "url(#" + id + k + ")" })); const w = part(k), x = w.reduce((v, i) => v + i[0], 0) / w.length, y = w.reduce((v, i) => v + i[1], 0) / w.length, pc = Math.round((k > 0 ? s : 1 - s) * 1000) / 10;
-          const l = add(g, "text", { x: clamp(x, 60, 330), y: y + 14, "text-anchor": "middle", "font-family": "Archivo", "font-weight": 700, "font-size": 40, "letter-spacing": -1.5, fill: PAPER, stroke: INK, "stroke-width": 6, "paint-order": "stroke", "stroke-linejoin": "round" }, pc.toFixed(Math.abs(pc - 50) < 1 ? 1 : 0) + "%"); l.style.animation = "fade .4s .25s backwards";
-          g.getBoundingClientRect(); moved(g, 450); g.style.transform = "translate(" + z[0] * 17 + "px," + z[1] * 17 + "px)"; });
-        const d = Math.abs(s - 0.5) * 100, big = Math.round(50 + d);
-        return { r: d / 4.5, note: d < 0.5 ? "as even as it gets" : big + " to " + (100 - big), key: d < 0.5 ? "Nobody can complain." : d < 4.5 ? "Close enough to stay friends." : "Somebody got the small half." };
-      } }; } },
+{ id: "slice", command: "SLICE!", wait: () => OBJECTS.filter(o => !o.img.complete).map(o => o.img.decode().catch(() => {})), say: "Two collectors, one antique. Set the line to cut it exactly in half.",
+  make(st, rng, done) {
+    const o = choose(rng, OBJECTS), k = Math.min(286 / o.w, 392 / o.h), w = o.w * k, h = o.h * k, x0 = 195 - w / 2, y0 = 272 - h / 2, id = "s" + n3++, L = 22, R = 368;
+    add(st, "rect", { width: W, height: H, fill: o.f });
+    const draw = (p) => add(p, "image", { href: o.src, x: x0, y: y0, width: w, height: h, style: "pointer-events:none" }), whole = draw(st);
+    const loops = o.c.map(c => { const p = []; for (let i = 0; i < c.length; i += 2) p.push([x0 + c[i] * k, y0 + c[i + 1] * k]); return p; });
+    const y = [0, 0], lineAt = (x) => y[0] + (y[1] - y[0]) * (x - L) / (R - L);
+    // area above the line: every outline clipped to that side, holes taken away
+    const above = (p) => { const q = []; p.forEach((u, i) => { const v = p[(i + 1) % p.length], a = lineAt(u[0]) - u[1], b = lineAt(v[0]) - v[1]; if (a >= 0) q.push(u); if (a * b < 0) { const m = a / (a - b); q.push([u[0] + (v[0] - u[0]) * m, u[1] + (v[1] - u[1]) * m]); } }); return q; };
+    const big = Math.max(...loops.map(p => Math.abs(area(p)))), sum = (f) => loops.reduce((t, p) => t + (Math.abs(area(p)) === big ? 1 : -1) * Math.abs(area(f(p))), 0), all = sum(p => p), share = () => sum(above) / all;
+    do { y[0] = range(rng, 80, 480); y[1] = range(rng, 80, 480); } while (Math.abs(share() - 0.5) < 0.12 || share() < 0.05 || share() > 0.95 || Math.abs(y[0] - y[1]) < 40);
+    const ui = add(st, "g", {}), P = { stroke: o.ink, "stroke-width": PEN, "stroke-linecap": "round", fill: "none" };
+    add(ui, "path", { ...P, d: "M" + L + " 48V500M" + R + " 48V500", opacity: 0.35 }); const line = add(ui, "path", P), dot = [L, R].map(x => add(ui, "circle", { ...P, cx: x, r: 15, fill: o.f, style: "cursor:ns-resize" }));
+    add(st, "text", { x: 20, y: 540, "font-family": "Archivo", "font-size": 13, fill: o.ink }, o.cap);
+    const show = () => { set(line, { d: "M" + (L + 15) + " " + lineAt(L + 15) + "L" + (R - 15) + " " + lineAt(R - 15) }); dot.forEach((d, i) => set(d, { cy: y[i] })); }; show();
+    const held = new Map(), used = [false, false]; let on = 0, rest;
+    const slide = (i, dy) => { y[i] = clamp(y[i] + dy, 48, 500); used[i] = true; show(); };
+    return { hold: true,
+      // a finger anywhere on the left half has the left handle, and the same on the right
+      grab(x, _, f) { clearTimeout(rest); const i = x < 195 ? 0 : 1; held.set(f, i); set(dot[i], { fill: o.ink }); },
+      move(dx, dy, f) { if (held.has(f)) slide(held.get(f), dy); else { if (Math.abs(dx) > Math.abs(dy)) { on = dx > 0 ? 1 : 0; dot.forEach((d, i) => set(d, { fill: i === on ? o.ink : o.f })); } else slide(on, dy); } },
+      move2(_, dy) { slide(1, dy); }, two: (dx, dy) => { slide(0, dy); },
+      // both ends set and nobody touching: a short beat to change your mind, then it cuts
+      drop(f) { const i = held.get(f); held.delete(f); if (i != null) set(dot[i], { fill: o.f }); if (!held.size && used[0] && used[1]) rest = setTimeout(done, 900); },
+      solve() { let lo = -200, hi = 760; const t = y[1] - y[0]; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; y[0] = m; y[1] = m + t; if (share() > 0.5) hi = m; else lo = m; } show(); },
+      finish() { clearTimeout(rest); const s = share(); whole.remove(); ui.remove();
+        const a = [0, lineAt(0)], b = [W, lineAt(W)], l = Math.hypot(W, b[1] - a[1]), n = [(b[1] - a[1]) / l, -W / l];
+        [1, -1].forEach(z => { const e = z > 0 ? -900 : 1500, c = add(add(st, "defs", {}), "clipPath", { id: id + z }); add(c, "path", { d: "M" + a + "L" + b + "L" + W + " " + e + "L0 " + e + "Z" });
+          const g = add(st, "g", {}); draw(add(g, "g", { "clip-path": "url(#" + id + z + ")" }));
+          const near = Math.abs(s - 0.5) < 0.01, up = near ? Math.round(s * 1000) / 10 : Math.round(s * 100), pc = z > 0 ? up : 100 - up, t = add(st, "text", { x: 370, y: z > 0 ? 62 : 508, "text-anchor": "end", "font-family": "Archivo", "font-weight": 700, "font-size": 46, "letter-spacing": -2, fill: o.ink }, pc.toFixed(near ? 1 : 0) + "%"); t.style.animation = "fade .4s .25s backwards";
+          g.getBoundingClientRect(); moved(g, 450); g.style.transform = "translate(" + n[0] * z * 13 + "px," + n[1] * z * 13 + "px)"; });
+        const d = Math.abs(s - 0.5) * 100, m = Math.round(50 + d);
+        return { r: d / 4.5, note: d < 0.5 ? "as even as it gets" : m + " to " + (100 - m), key: d < 0.5 ? "Nobody can complain." : d < 4.5 ? "Close enough to stay friends." : "Somebody got the small half." }; } }; } },
 
 { id: "pump", command: "PUMP!", say: "Pump the balloon until it is as big as the other letters. Too far and it pops.",
   make(st, rng, done) {
@@ -599,7 +612,7 @@ const how = { typo: "drag right to open the gap", liar: "drag: up is lighter, si
   lamp: "drag the lamp", widow: "drag sideways to change the width", register: "drag the pink, the blue moves the other way", balance: "drag the string along the bar",
   proofread: "tap the word", impostor: "tap the letter", ghost: "drag up for lighter, down for darker", yolk: "drag up to grow it, down to shrink it", weight: "drag sideways: thinner, thicker",
   glass: "drag: up is lighter, sideways shifts the hue", butterfly: "drag the outlined spot", hang: "drag the first line", pencils: "drag it to its place", bounce: "drag the bright ball",
-  slice: "drag a cut right across it", pump: "tap fast, then slow. Stop when it fits", chameleon: "tap anywhere" };
+  slice: "drag both ends. Let go and it cuts", pump: "tap fast, then slow. Stop when it fits", chameleon: "tap anywhere" };
 const FONTS = ["700 40px Archivo", '27px "Young Serif"', '40px "Playfair Italic"', '40px "Playfair Bold"'];
 FONTS.forEach(f => document.fonts.load(f));
 
@@ -610,17 +623,19 @@ function poster(game) {
       box.className = "po"; say.className = "po-say"; hint.className = "po-how"; say.textContent = game.say;
       const hands = ctx.input !== "pointer", pad = ctx.input === "pad";
       const press = game.id === "pump" || game.id === "chameleon";
-      if (hands && game.id === "slice") hint.textContent = pad ? "stick moves the cut · Ⓐ to set" : "arrows move the cut · Enter to set";
+      if (hands && game.id === "slice") hint.textContent = pad ? "one stick for each end · Ⓐ to cut" : "left and right pick an end, up and down move it · Enter to cut";
       else if (hands && press) hint.textContent = how[game.id].replace(/tap( anywhere)?/, pad ? "press Ⓐ" : "press Enter");
       else hint.textContent = how[game.id].replace(/\b(tap|drag)\b/, (w) => !hands ? w : w === "tap" ? (pad ? "stick to" : "arrows to") : (pad ? "stick:" : "arrows:")) + (hands ? (pad ? " · Ⓐ to set" : " · Enter to set") : "");
       const art = document.createElementNS(NS, "svg"); set(art, { viewBox: "0 0 390 560", class: "po-art", "data-game": game.id, role: "img", "aria-label": game.say });
       box.append(say, art, hint); stage.appendChild(box);
-      let live = null, settled = false, touched = false, gone = false, at = null, far = 0, trail = [];
+      let live = null, settled = false, touched = false, gone = false, far = 0, trail = [];
+      const down = new Map();   // each finger on the art, and where it last was
       // type is measured to the pixel, so the poster waits for its fonts
       const begin = () => { if (gone || live) return; live = game.make(art, ctx.rng, finish); poster.live = live; };
-      if (FONTS.every(f => document.fonts.check(f))) begin(); else Promise.all(FONTS.map(f => document.fonts.load(f))).then(begin, begin);
+      const needs = FONTS.filter(f => !document.fonts.check(f)).map(f => document.fonts.load(f)); if (game.wait) needs.push(...game.wait());
+      if (needs.length) Promise.all(needs).then(begin, begin); else begin();
 
-      const go = (dx, dy) => { if (!live || settled || (!dx && !dy)) return; touched = true; live.move(dx, dy); };
+      const go = (dx, dy, f) => { if (!live || settled || (!dx && !dy)) return; touched = true; live.move(dx, dy, f); };
       const where = (e) => { const r = art.getBoundingClientRect(), k = W / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
       art.addEventListener("pointerdown", (e) => {
         if (!live || settled) return;
@@ -628,17 +643,19 @@ function poster(game) {
         const p = e.target.closest("[data-pick]");
         if (p) { live.pick(+p.dataset.pick); finish(); e.preventDefault(); return; }
         if (live.tap) return;
-        at = where(e); far = 0; trail = []; if (live.grab) live.grab(at[0], at[1]);
+        if (!live.hold && down.size) return;   // one finger, except in games with two handles
+        const q = where(e); down.set(e.pointerId, q); far = 0; trail = []; if (live.grab) live.grab(q[0], q[1], e.pointerId);
         try { art.setPointerCapture(e.pointerId); } catch (_) {}
         e.preventDefault();
       });
-      art.addEventListener("pointermove", (e) => { if (!at) return; const p = where(e), dx = p[0] - at[0], dy = p[1] - at[1]; far += Math.hypot(dx, dy); trail.push([e.timeStamp, dx, dy]); go(dx, dy); at = p; });
+      art.addEventListener("pointermove", (e) => { const o = down.get(e.pointerId); if (!o) return; const p = where(e), dx = p[0] - o[0], dy = p[1] - o[1]; far += Math.hypot(dx, dy); trail.push([e.timeStamp, dx, dy, e.pointerId]); go(dx, dy, e.pointerId); down.set(e.pointerId, p); });
       // Letting go is the answer. A touch that barely moved is a slip of the thumb, not one
-      art.addEventListener("pointerup", (e) => { if (!at) return; at = null;
+      art.addEventListener("pointerup", (e) => { if (!down.delete(e.pointerId) || settled) return;
         // a finger rolls a little as it lifts: take back a last-instant slip
-        const slip = trail.filter(m => e.timeStamp - m[0] < 50).reduce((a, m) => [a[0] + m[1], a[1] + m[2]], [0, 0]); if (Math.hypot(...slip) < 6) go(-slip[0], -slip[1]);
-        if (live.drop) live.drop(); if (far > 8) { if (live.ready && !live.ready() && live.miss) live.miss(); finish(); } });
-      art.addEventListener("pointercancel", () => { at = null; if (live && live.drop) live.drop(); });
+        const slip = trail.filter(m => m[3] === e.pointerId && e.timeStamp - m[0] < 50).reduce((a, m) => [a[0] + m[1], a[1] + m[2]], [0, 0]); if (Math.hypot(...slip) < 6) go(-slip[0], -slip[1], e.pointerId);
+        if (live.drop) live.drop(e.pointerId);
+        if (far > 8 && !live.hold) finish(); });
+      art.addEventListener("pointercancel", (e) => { if (down.delete(e.pointerId) && live && live.drop && !settled) live.drop(e.pointerId); });
 
       const press_ = () => { if (!live || settled) return; touched = true; if (live.press()) finish(); };
 
@@ -652,7 +669,8 @@ function poster(game) {
         ctx.judge(f.r * strict, f.note);
       }
       ctx.controls({
-        nudge(dx, dy) { if (live && !live.tap && !live.step) go(dx, dy); },
+        nudge(dx, dy, f) { if (!live || live.tap || live.step) return; if (live.two && f && !f.kx && !f.ky) { if (!settled) { touched = true; live.two(dx, dy); } } else go(dx, dy); },
+        nudge2: game.id === "slice" ? (dx, dy) => { if (live && !settled) { touched = true; live.move2(dx, dy); } } : undefined,
         step(dx, dy) { if (live && !settled && (live.tap || live.step)) { touched = true; (live.step || live.move)(dx || dy); } },
         confirm() { if (live && live.press) press_(); else finish(); }
       });

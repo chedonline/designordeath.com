@@ -26,6 +26,7 @@ Daily results live in localStorage (`dod_daily`), saved after each game, so leav
 ```
 index.html          3 screens (home / play / over) + script order
 css/style.css        the red pen look: paper, ink, one red
+art/                 museum objects cut out for Slice (Cleveland Museum of Art Open Access, CC0)
 fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
 js/pen.js            the red pen: rings, ticks and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
