@@ -10,7 +10,7 @@ html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout
    row above and below the picture gives up a little height. */
 #screen-play:has(.po) { padding-top: env(safe-area-inset-top); padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 #screen-play:has(.po) .hud { height: 34px; }
-#screen-play:has(.po) .dock { min-height: 44px; }
+#screen-play:has(.po) .dock { min-height: 62px; }
 #screen-play:has(.po) .countdown { margin-top: 4px; margin-bottom: 0; }
 .po-say { min-height: 58px; padding-bottom: 8px; }
 .po-how { height: 26px; padding-top: 6px; }
