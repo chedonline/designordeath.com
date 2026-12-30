@@ -21,8 +21,8 @@
   const POOLS = [
     { from: 1, ids: ["kern", "align", "center", "pick", "odd", "color-complement",
                      "color-triad", "mix", "halve", "straighten", "lead"] },
-    // January 1, 2027: the poster games
-    { from: 5, ids: ["typo", "liar", "join", "transplant", "sunset", "lamp", "widow",
+    // January 4, 2027: the poster games
+    { from: 8, ids: ["typo", "liar", "join", "transplant", "sunset", "lamp", "widow",
                      "register", "balance", "proofread", "impostor", "ghost", "yolk", "weight",
                      "glass", "butterfly", "hang", "pencils", "bounce", "slice", "pump", "chameleon"] }
   ];
