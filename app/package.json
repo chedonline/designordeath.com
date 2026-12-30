@@ -1,0 +1,16 @@
+{
+  "name": "design-or-death-app",
+  "private": true,
+  "description": "The iPhone app: the same game, packed inside a native shell.",
+  "scripts": {
+    "www": "node build-www.mjs",
+    "sync": "node build-www.mjs && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

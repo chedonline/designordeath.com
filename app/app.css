@@ -1,0 +1,7 @@
+/* Only in the iPhone app. Keeps the game clear of the camera cut-out and clock,
+   and hides the controller check, which the app leaves out. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.share-box { -webkit-user-select: text; user-select: text; }
+.screen { padding-top: calc(12px + env(safe-area-inset-top)); }
+.title { top: calc(8px + env(safe-area-inset-top) + 2dvh); }
+#btn-pad, .pk-pill { display: none; }

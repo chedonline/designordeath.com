@@ -1,0 +1,42 @@
+name: iPhone test build
+# Builds the app for a simulated iPhone and takes pictures of it.
+# No Apple account, no signing, nothing published.
+on:
+  push:
+    branches: [claude/project-thread-8s8a9i]
+    paths: ["app/**", ".github/workflows/iphone-test-build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: xcodebuild -version && xcrun simctl list devices available | grep iPhone
+      - run: npm ci
+        working-directory: app
+      - run: npm run sync
+        working-directory: app
+      - name: Build for the simulator
+        working-directory: app/ios/App
+        run: >
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Take the pictures
+        run: |
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          names=[x for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
+          pro=[x for x in names if x['name'].endswith(' Pro')]
+          print((pro or names)[-1]['udid'])")
+          app/shots/shoot.sh app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/shots" "$PHONE"
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: "${{ runner.temp }}/shots" }
+      - uses: actions/upload-artifact@v4
+        with: { name: simulator-app, path: app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app }

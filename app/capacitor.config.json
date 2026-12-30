@@ -1,0 +1,7 @@
+{
+  "appId": "com.designordeath.app",
+  "appName": "Design or Death",
+  "webDir": "www",
+  "backgroundColor": "#fbfaf7",
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

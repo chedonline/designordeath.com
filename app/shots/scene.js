@@ -1,0 +1,14 @@
+/* Test pictures only: opens the app on one screen. Never part of the app. */
+(function () {
+  const scene = window.SCENE;
+  if (scene === "result") {
+    const day = Daily.today(), marks = [96, 88, 100, 74, 91, 52, 83, 97, 79];
+    Daily.run(day).forEach((g, i) => Daily.record(day, g.id, marks[i], ""));
+  } else if (scene !== "home") {
+    Daily.pool = () => [scene];
+  }
+  window.addEventListener("load", () => setTimeout(() => {
+    if (scene === "result") document.getElementById("btn-daily").click();
+    else if (scene !== "home") document.getElementById("btn-play").click();
+  }, 1500));
+})();
