@@ -90,6 +90,7 @@
 
     // Results so far for a day (null = not started)
     get(day) { return days[day] || null; },
+    all() { return days; },                        // to read only (eye.js)
     isDone(day) { return !!days[day] && days[day].r.length >= ROUNDS; },
     record(day, id, score, note) {
       const rec = days[day] || (days[day] = { ids: [], r: [] });

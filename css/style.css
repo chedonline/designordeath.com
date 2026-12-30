@@ -121,7 +121,7 @@ body[data-pad="1"] .pad-only { display: block; }
 @media (min-aspect-ratio: 5/4) and (max-height: 520px) { .menu { bottom: 14px; } .mode { margin-top: 8px; } .btn { padding: 9px 20px; } .mode-line { margin-top: 4px; font-size: 12.5px; } }
 
 /* ---------- results and game over: a marked paper ---------- */
-#screen-over, #screen-result { height: 100dvh; overflow-y: auto; }
+#screen-over, #screen-result, #screen-eye { height: 100dvh; overflow-y: auto; }
 .sheet { margin: auto 0; width: 100%; max-width: 440px; align-self: center; display: flex; flex-direction: column; }
 .sheet .btn { width: 100%; margin-top: 12px; }
 .sheet-head { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 104px; }
@@ -151,7 +151,30 @@ body[data-pad="1"] .pad-only { display: block; }
   padding: 10px; font: inherit; font-size: 16px; resize: none; }
 .result .mode-line { margin-top: 12px; }
 .result-links { display: flex; gap: 22px; margin-top: 4px; font-size: 15px; }
-#screen-result .credit { width: 100%; max-width: 440px; align-self: center; padding-top: 14px; }
+#screen-result .credit, #screen-eye .credit { width: 100%; max-width: 440px; align-self: center; padding-top: 14px; }
+
+.result-skills, .over-skill { margin-top: 8px; font-size: 16px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.result-skills:empty { display: none; }
+.over-skill { margin: -6px 0 10px; }
+.home-best { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.home-best .link { color: var(--ink); }
+
+/* ---------- your eye: three skills, the weakest marked by the pen ---------- */
+.eye .word { font-size: clamp(46px, 14.5vw, 74px); white-space: nowrap; word-spacing: 0.07em; }
+.eye-from { margin: 2px 0 14px; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+.eye-skills { list-style: none; border-top: 2px solid var(--ink); margin-bottom: 6px; }
+.eye-skill { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 12px 0 13px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.eye-name { font-size: 22px; font-weight: 680; letter-spacing: -0.02em; }
+.eye-num { font-size: 34px; font-weight: 680; letter-spacing: -0.03em; line-height: 1.05; }
+.eye-bar { grid-column: 1 / -1; height: 8px; margin: 5px 0 8px; background: var(--line); }
+.eye-bar i { display: block; height: 100%; background: var(--ink); transform-origin: left; animation: bar .5s ease-out; }
+@keyframes bar { from { transform: scaleX(0); } }
+.eye-skill small { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.3; }
+.eye-skill[data-weak] .eye-num { color: var(--accent); }
+.eye-skill[data-weak] .eye-bar i { background: var(--accent); }
+.eye-habit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 8px 0 2px; }
+.eye-habit .hand { font-size: 36px; line-height: 1; }
+.eye-habit small { color: var(--muted); font-size: 14px; }
 
 /* ---------- play: HUD ---------- */
 .hud { display: flex; align-items: center; justify-content: space-between; height: 44px; font-variant-numeric: tabular-nums; }
@@ -464,7 +487,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .arena.shake, .arena.lean, .command.show { animation: none; }
   .command.show { opacity: 1; }
-  .pen path, .pen-skull .draw { animation: none; }
+  .pen path, .pen-skull .draw, .eye-bar i { animation: none; }
 }
 
 /* very large screens: the menu keeps up with the title */

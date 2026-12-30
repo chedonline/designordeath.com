@@ -29,7 +29,7 @@
       </div>
       <div class="mode">
         <button id="btn-play" class="btn btn-ghost">Play endless</button>
-        <p class="mode-line home-best">Best <span id="home-best">0</span></p>
+        <p class="mode-line home-best"><span>Best <span id="home-best">0</span></span><button id="btn-eye" class="link" type="button">See your eye</button></p>
       </div>
       <p class="pad-only">Controller ready. Press Ⓐ to play.</p>
     </div>
@@ -73,9 +73,11 @@
         <h1 class="word">Dead.</h1>
         <span id="over-skull" class="big-skull"></span>
       </div>
-      <p class="over-score">Score <strong id="final-score">0</strong> <span class="over-best">Best <span id="final-best">0</span></span></p>
+      <p class="over-score">Score <strong id="final-score">0</strong> <span id="over-best" class="over-best">Best <span id="final-best">0</span></span></p>
+      <p id="over-skill" class="over-skill hidden"></p>
       <button id="btn-again" class="btn btn-primary">Play again</button>
       <button id="btn-home" class="btn btn-ghost">Home</button>
+      <div class="result-links"><button id="btn-over-eye" class="link" type="button">See your eye</button></div>
       <p class="pad-only">Ⓐ again · Ⓑ home</p>
     </div>
   </section>
@@ -90,14 +92,32 @@
         <span id="result-skull" class="big-skull"></span>
       </div>
       <ol id="result-grid" class="result-grid"></ol>
+      <p id="result-skills" class="result-skills"></p>
       <button id="btn-next" class="btn btn-primary hidden"></button>
       <button id="btn-share" class="btn btn-primary">Copy result</button>
       <textarea id="share-box" class="share-box hidden" readonly rows="6" aria-label="Your result, ready to copy"></textarea>
       <p id="result-next" class="mode-line"></p>
       <div class="result-links">
+        <button id="btn-result-eye" class="link" type="button">See your eye</button>
         <button id="btn-endless" class="link" type="button">Play endless</button>
         <button id="btn-result-home" class="link" type="button">Home</button>
       </div>
+    </div>
+    <footer class="credit"><span>Built by <a href="https://charleslim.net">Charles Lim</a></span></footer>
+  </section>
+
+  <!-- ===================== YOUR EYE ===================== -->
+  <section id="screen-eye" class="screen hidden">
+    <div class="home-inner sheet eye">
+      <div class="sheet-head">
+        <h1 class="word">Your eye.</h1>
+        <p id="eye-grade" class="grade"><span class="ringed"><strong id="eye-score" class="hand">0</strong><i id="eye-ring"></i></span><span class="sr"> out of 100</span></p>
+      </div>
+      <p id="eye-from" class="eye-from"></p>
+      <ul id="eye-skills" class="eye-skills"></ul>
+      <p id="eye-habit" class="eye-habit"><span id="eye-habit-text" class="hand"></span> <small id="eye-habit-why"></small></p>
+      <button id="btn-train" class="btn btn-primary"></button>
+      <div class="result-links"><button id="btn-eye-home" class="link" type="button">Home</button></div>
     </div>
     <footer class="credit"><span>Built by <a href="https://charleslim.net">Charles Lim</a></span></footer>
   </section>
@@ -109,6 +129,7 @@
   <script src="js/padkit.js"></script>
   <script src="js/input.js"></script>
   <script src="js/daily.js"></script>
+  <script src="js/eye.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/app.js"></script>

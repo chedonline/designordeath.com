@@ -170,8 +170,54 @@
     showGameOver(e) {
       $("final-score").textContent = e.score;
       $("final-best").textContent = e.best;
+      // practice: what the run did to that skill, in place of the endless best
+      const now = e.skill ? Eye.score(e.skill) : null;
+      $("over-best").classList.toggle("hidden", !!e.skill);
+      $("over-skill").classList.toggle("hidden", now === null);
+      if (now !== null) {
+        const was = e.before;
+        $("over-skill").textContent = "Your " + Eye.name(e.skill).toLowerCase() + " eye: " + now + "/100"
+          + (was === null ? "" : was === now ? ", same as before" : (now > was ? ", up" : ", down") + " from " + was);
+      }
+      $("btn-again").textContent = e.skill ? "Practice again" : "Play again";
       $("over-skull").innerHTML = Pen.skull(3, "all");
       show("screen-over");
+    },
+
+    // ---------- Your eye ----------
+    showEye() {
+      const e = Eye.read(gameName), enough = e.skills.some(s => s.score !== null);
+      const node = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+      $("eye-grade").classList.toggle("hidden", !enough);
+      $("eye-score").textContent = e.eye;
+      $("eye-ring").innerHTML = Pen.ring();
+      const list = $("eye-skills");
+      list.innerHTML = "";
+      e.skills.forEach(s => {
+        const li = node("li", "eye-skill", ""), weak = !!e.weakest && e.weakest.id === s.id;
+        li.append(node("span", "eye-name", s.name), node("b", "eye-num", s.score === null ? "–" : s.score));
+        if (weak) li.dataset.weak = "1";
+        const bar = node("i", "eye-bar", ""), fill = node("i", "", "");
+        fill.style.width = (s.score || 0) + "%";
+        bar.append(fill);
+        li.append(bar, node("small", "", s.score === null
+          ? s.count ? "One more game to read it" : s.about
+          : "Best: " + s.best.name + " " + s.best.score + (s.worst ? " · Worst: " + s.worst.name + " " + s.worst.score : "")));
+        list.append(li);
+      });
+      $("eye-habit").classList.toggle("hidden", !e.habit);
+      if (e.habit) {
+        $("eye-habit-text").textContent = e.habit.text;
+        $("eye-habit-why").textContent = e.habit.most + " of " + e.habit.all + " slips went that way";
+      }
+      // Something to practice, or the fastest way to get read at all
+      const done = Daily.isDone(Daily.today()), b = $("btn-train");
+      b.dataset.skill = e.weakest ? e.weakest.id : "";
+      b.textContent = e.weakest ? "Practice " + e.weakest.name.toLowerCase() : done ? "Play endless" : $("btn-daily").textContent;
+      $("eye-from").textContent = !enough ? "Play a few games and this page tells you what your eye is good at, and what slips past it."
+        : "From " + e.total + " answers: your last five in each game.";
+      show("screen-eye");
+      $("screen-eye").scrollTop = 0;
     },
 
     // ---------- Daily Death result ----------
@@ -198,6 +244,7 @@
         cell.insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.miss());
         grid.appendChild(cell);
       });
+      $("result-skills").textContent = Eye.dayLine(day);
       $("share-box").classList.add("hidden");
       $("btn-share").textContent = this.canShare() ? "Share result" : "Copy result";
       show("screen-result");
@@ -281,7 +328,13 @@
       };
       setInterval(refresh, 20000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-      $("btn-again").addEventListener("click", () => Engine.start("gauntlet"));
+      $("btn-again").addEventListener("click", () => Engine.start("gauntlet", Engine.skill));
+      ["btn-eye", "btn-over-eye", "btn-result-eye"].forEach(id => $(id).addEventListener("click", () => UI.showEye()));
+      $("btn-eye-home").addEventListener("click", () => UI.showHome(Engine));
+      $("btn-train").addEventListener("click", (e) => {
+        const skill = e.currentTarget.dataset.skill;
+        if (skill || Daily.isDone(Daily.today())) Engine.start("gauntlet", skill); else Engine.start("daily");
+      });
       $("btn-home").addEventListener("click", () => UI.showHome(Engine));
       $("btn-mute").addEventListener("click", () => Sound.toggle());
     }

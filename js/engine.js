@@ -73,12 +73,17 @@
     rng: Math.random,
     current: null,
     day: 0, games: null,      // Daily Death: which day, and its nine games
+    skill: "", before: null,  // practice: an endless run of one skill, and its score going in
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
 
     init() { this.best = store.get("dod_best_gauntlet", 0); },
 
-    start(mode) {
+    // skill: practice one skill (eye.js). An endless run in every other way, but it
+    // never touches the endless best: it draws from fewer games.
+    start(mode, skill) {
       this.mode = mode || "gauntlet";
+      this.skill = skill || "";
+      this.before = skill ? Eye.score(skill) : null;
       this.lives = START_LIVES;
       this.score = 0; this.combo = 0; this.round = 0;
       this._resolved = false;
@@ -101,7 +106,7 @@
 
     // The endless best. Daily Death keeps its own results (daily.js).
     saveBest() {
-      if (this.mode !== "gauntlet" || this.score <= this.best) return;
+      if (this.mode !== "gauntlet" || this.skill || this.score <= this.best) return;
       this.best = this.score;
       store.set("dod_best_gauntlet", this.best);
     },
@@ -135,7 +140,7 @@
         id = g.id;
         this.rng = Daily.rng(g);
       } else {
-        const last = this.current && this.current.id, ids = Daily.pool().filter(x => x !== last);
+        const last = this.current && this.current.id, ids = (this.skill ? Eye.games(this.skill) : Daily.pool()).filter(x => x !== last);
         id = ids[Math.floor(this.rng() * ids.length)];
       }
       this.current = { id: id, game: MICROGAMES[id], api: null };
@@ -208,6 +213,7 @@
       Input.rumble(win ? "win" : !daily && this.lives <= 1 ? "dead" : tier === "close" ? "close" : "lose");
 
       if (daily) Daily.record(this.day, this.current.id, eye, note);
+      else Eye.record(this.current.id, eye, note);
       UI.showVerdict(eye, note);
 
       if (win) {
