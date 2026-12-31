@@ -2,7 +2,7 @@
 
 **WarioWare for design** — rapid-fire microgames, each testing one design instinct in ~5 seconds, at escalating speed. Miss three and you're dead.
 
-The look: black type on paper, marked up in red pen. Each miss draws another part of the skull. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
+The look: black type on paper, marked up in red pen. Three hearts of health, one lost per miss; the skull is kept for the end of a run. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
 
 ## Run it
 
@@ -32,7 +32,7 @@ index.html          5 screens (home / play / over / daily result / your eye) + s
 css/style.css        the red pen look: paper, ink, one red
 art/                 museum objects cut out for Slice (Cleveland Museum of Art Open Access, CC0)
 fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
-js/pen.js            the red pen: rings, ticks and the skulls, all one line width
+js/pen.js            the red pen: rings, ticks, hearts and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
 js/posters.js        the poster games: full-color posters with one thing wrong
 js/engine.js         Engine state machine (owns the clock + scoring)
@@ -45,7 +45,7 @@ data/content.js      DOD_CONTENT — per-microgame content pools
 
 ## Adding a poster game
 
-This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
+This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). Handles and sliders (Slice, the color games) wait for every one to be set and let go. No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
 
 ## Adding any other microgame
 

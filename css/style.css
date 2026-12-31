@@ -184,14 +184,22 @@ body[data-pad="1"] .pad-only { display: block; }
 .hud-right { display: flex; align-items: center; gap: 12px; }
 .combo { font-weight: 600; font-size: 16px; }
 .score { font-size: 22px; font-weight: 680; letter-spacing: -0.01em; min-width: 1.6em; text-align: right; }
-.skull svg { display: block; width: 36px; height: 40px; }
+.health span { display: flex; gap: 5px; }
+.health svg { display: block; width: 20px; height: 18px; }
+.pen-heart path { fill: var(--accent); animation: none; }
+.pen-heart.gone path { fill: transparent; stroke: var(--line); }
+.pen-heart.fresh { animation: heart .45s ease-out; }
+.pen-heart.fresh path { animation: drain .45s ease-in; }
+@keyframes heart { 35% { transform: scale(1.4) rotate(-8deg); } }
+@keyframes drain { 0%, 45% { fill: var(--accent); stroke: var(--accent); } }
 .quit { width: 44px; height: 44px; margin-left: -14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .quit:hover { color: var(--accent); }
-.hearts { display: flex; gap: 5px; }
+.pips { display: flex; gap: 5px; }
 .pip { position: relative; width: 11px; height: 11px; border: 1.5px solid var(--line); }
 .pip[data-now] { border-color: var(--ink); }
 .pip[data-tier] { border-color: var(--ink); background: var(--ink); }
 .pip[data-tier="close"], .pip[data-tier="off"] { border-color: var(--accent); background: var(--accent); border-radius: 50%; }
+@media (max-width: 359px) { .pips { gap: 3px; } .pip { width: 9px; height: 9px; } .health span { gap: 3px; } .hud-right { gap: 6px; } }
 
 /* the mark, in the Lock in button's place while the answer shows */
 .dock { display: grid; justify-items: center; align-items: center; margin-bottom: 16px; min-height: 64px; }
@@ -489,7 +497,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .arena.shake, .arena.lean, .command.show { animation: none; }
   .command.show { opacity: 1; }
-  .pen path, .pen-skull .draw, .eye-bar i { animation: none; }
+  .pen path, .pen-skull .draw, .pen-heart.fresh, .pen-heart.fresh path, .eye-bar i { animation: none; }
 }
 
 /* very large screens: the menu keeps up with the title */
@@ -506,6 +514,15 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .po-say { padding: 2px 18px 10px; min-height: 62px; font-size: 21px; font-weight: 680; line-height: 1.16; letter-spacing: -.02em; text-wrap: balance; }
 .po-art { display: block; margin: 0 auto; width: min(100%, calc((100dvh - 256px) * 390 / 560)); height: auto; aspect-ratio: 390 / 560; overflow: hidden; touch-action: none; cursor: grab; }
 .po-how { height: 30px; padding-top: 8px; font-size: 14px; line-height: 1.2; text-align: center; }
+/* the color games: two sliders, each painted with the colors it leads to */
+.po-color .po-art { width: min(100%, calc((100dvh - 312px) * 390 / 560)); cursor: default; }
+.po-knobs { width: min(100%, 390px); margin: 6px auto 0; height: 80px; display: flex; flex-direction: column; justify-content: center; }
+.po-knob { display: flex; align-items: center; height: 40px; padding: 0 18px; touch-action: none; cursor: pointer; font-size: 15px; font-weight: 600; }
+.po-knob span { flex: 0 0 92px; }
+.po-knob div { position: relative; flex: 1; height: 14px; margin: 0 14px; }
+.po-knob i { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--bg); }
+.po-knob i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 14.5px; height: 14px; transform: translate(-50%, -50%); background: repeating-linear-gradient(90deg, var(--ink) 0 2.5px, transparent 2.5px 6px); }
+.po-knobs.done { visibility: hidden; }
 #screen-play:has(.po) .dock { margin-bottom: 0; min-height: 60px; }
 #screen-play:has(.po) .lock { display: none; }   /* the gesture is the answer */
 @keyframes write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

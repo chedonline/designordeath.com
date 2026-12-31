@@ -1,6 +1,7 @@
 /* DESIGN OR DEATH — the red pen.
    Every hand-drawn mark in the game, as inline SVG strokes: the teacher's ring
-   and tick, and the skull that gets one part per miss. A miss is a small skull,
+   and tick, three hearts of health that go one per miss, and the skull, kept for
+   the end of a run. In the answers a miss is a small skull,
    never an X: beside a number an X reads as "times". Marks draw themselves in
    (css: .pen path). They never appear on a puzzle being played.
 
@@ -39,6 +40,14 @@
     // A miss, small enough to sit beside a number: head, two eyes, two teeth.
     miss: () => svg("0 0 48 52", ["M15 38C6 34 3 26 4 19 6 9 15 3 25 4 36 4 44 12 44 22 44 30 40 35 34 38l0 10c-6 2-13 2-19 0z",
       "M16 21l1 4", "M32 21l0 4", "M25 41l0 7"], "pen-miss"),
+
+    // Health: three hearts, one gone per miss, from the right. fresh: drain the newest.
+    hearts(misses, fresh) {
+      const left = 3 - Math.min(3, misses);
+      return '<span role="img" aria-label="' + left + ' of 3 hearts left">' + [0, 1, 2].map((k) =>
+        svg("0 0 44 40", ["M22 36C14 29 4 22 4 13 4 3 18 1 22 12 27 1 41 3 40 14 39 23 29 29 22 36z"],
+          "pen-heart" + (k < left ? "" : fresh && k === left ? " gone fresh" : " gone"))).join("") + "</span>";
+    },
 
     // misses: 0 to 3 parts in red over a faint outline. fresh: draw the newest in.
     skull(misses, fresh) {
