@@ -2,7 +2,7 @@
 
 **WarioWare for design** — rapid-fire microgames, each testing one design instinct in ~5 seconds, at escalating speed. Miss three and you're dead.
 
-The look: black type on paper, marked up in red pen. Each miss draws another part of the skull. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
+The look: black type on paper, marked up in red pen. Three hearts of health, one lost per miss; the skull is kept for the end of a run. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
 
 ## Run it
 
@@ -32,7 +32,7 @@ index.html          5 screens (home / play / over / daily result / your eye) + s
 css/style.css        the red pen look: paper, ink, one red
 art/                 museum objects cut out for Slice (Cleveland Museum of Art Open Access, CC0)
 fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
-js/pen.js            the red pen: rings, ticks and the skulls, all one line width
+js/pen.js            the red pen: rings, ticks, hearts and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
 js/posters.js        the poster games: full-color posters with one thing wrong
 js/engine.js         Engine state machine (owns the clock + scoring)

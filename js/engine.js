@@ -163,7 +163,8 @@
         input: Input.mode,                       // pointer | pad | keys (for hint wording)
         twin: Input.twin,                        // a two-stick pad is plugged in
         controls: (h) => Input.bind(h),          // controller / keyboard handlers
-        judge: (r, note) => this.onResult(eyeScore(r), note),
+        // after: ms the game plays its answer out before the score shows. It counts at once.
+        judge: (r, note, after) => this.onResult(eyeScore(r), note, after),
         score: (n, note) => this.onResult(n, note),
         win: () => this.onResult(100),
         lose: () => this.onResult(0)
@@ -202,18 +203,24 @@
       this._raf = null;
     },
 
-    onResult(eye, note) {
+    onResult(eye, note, after) {
       if (this._resolved || this.state !== "playing") return;
-      const daily = this.mode === "daily", win = eye >= Daily.PASS, tier = Daily.tier(eye);
+      const daily = this.mode === "daily";
       this._resolved = true;
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
       Input.clear();
-      Input.rumble(win ? "win" : !daily && this.lives <= 1 ? "dead" : tier === "close" ? "close" : "lose");
 
       if (daily) Daily.record(this.day, this.current.id, eye, note);
       else Eye.record(this.current.id, eye, note);
+      if (after) this._wait = setTimeout(() => this.reveal(eye, note, fracLeft), after);
+      else this.reveal(eye, note, fracLeft);
+    },
+
+    reveal(eye, note, fracLeft) {
+      const daily = this.mode === "daily", win = eye >= Daily.PASS, tier = Daily.tier(eye);
+      Input.rumble(win ? "win" : !daily && this.lives <= 1 ? "dead" : tier === "close" ? "close" : "lose");
       UI.showVerdict(eye, note);
 
       if (win) {

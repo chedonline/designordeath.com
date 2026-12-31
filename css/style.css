@@ -184,14 +184,22 @@ body[data-pad="1"] .pad-only { display: block; }
 .hud-right { display: flex; align-items: center; gap: 12px; }
 .combo { font-weight: 600; font-size: 16px; }
 .score { font-size: 22px; font-weight: 680; letter-spacing: -0.01em; min-width: 1.6em; text-align: right; }
-.skull svg { display: block; width: 36px; height: 40px; }
+.health span { display: flex; gap: 5px; }
+.health svg { display: block; width: 20px; height: 18px; }
+.pen-heart path { fill: var(--accent); animation: none; }
+.pen-heart.gone path { fill: transparent; stroke: var(--line); }
+.pen-heart.fresh { animation: heart .45s ease-out; }
+.pen-heart.fresh path { animation: drain .45s ease-in; }
+@keyframes heart { 35% { transform: scale(1.4) rotate(-8deg); } }
+@keyframes drain { 0%, 45% { fill: var(--accent); stroke: var(--accent); } }
 .quit { width: 44px; height: 44px; margin-left: -14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .quit:hover { color: var(--accent); }
-.hearts { display: flex; gap: 5px; }
+.pips { display: flex; gap: 5px; }
 .pip { position: relative; width: 11px; height: 11px; border: 1.5px solid var(--line); }
 .pip[data-now] { border-color: var(--ink); }
 .pip[data-tier] { border-color: var(--ink); background: var(--ink); }
 .pip[data-tier="close"], .pip[data-tier="off"] { border-color: var(--accent); background: var(--accent); border-radius: 50%; }
+@media (max-width: 359px) { .pips { gap: 3px; } .pip { width: 9px; height: 9px; } .health span { gap: 3px; } .hud-right { gap: 6px; } }
 
 /* the mark, in the Lock in button's place while the answer shows */
 .dock { display: grid; justify-items: center; align-items: center; margin-bottom: 16px; min-height: 64px; }
@@ -489,7 +497,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .arena.shake, .arena.lean, .command.show { animation: none; }
   .command.show { opacity: 1; }
-  .pen path, .pen-skull .draw, .eye-bar i { animation: none; }
+  .pen path, .pen-skull .draw, .pen-heart.fresh, .pen-heart.fresh path, .eye-bar i { animation: none; }
 }
 
 /* very large screens: the menu keeps up with the title */
