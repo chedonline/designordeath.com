@@ -9,7 +9,7 @@ xcrun simctl boot "$PHONE" || true
 xcrun simctl bootstatus "$PHONE" -b
 xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 cp "$APP/public/index.html" /tmp/index.clean.html
-for scene in home sunset liar glass ghost slice balance; do
+for scene in home sunset ghost proofread slice balance result; do
   # The scene goes into a throwaway copy of the page, never into the app itself.
   python3 "$HERE/scene.py" /tmp/index.clean.html "$HERE/scene.js" "$scene" > "$APP/public/index.html"
   codesign --force --sign - "$APP" 2>/dev/null || true
