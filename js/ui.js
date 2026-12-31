@@ -44,6 +44,7 @@
       else if (kind === "spot") { this.blip(660, 0.10, "sine", 0.045); this.blip(990, 0.16, "sine", 0.04, 0.08); }
       // so close: the winning note, then a slip just under it
       else if (kind === "close") { this.blip(660, 0.09, "sine", 0.045); this.blip(587, 0.22, "sine", 0.045, 0.1); }
+      else if (kind === "lock") this.blip(1250, 0.05, "triangle", 0.05);
       else if (kind === "lose") this.blip(150, 0.16, "triangle", 0.06);
       else if (kind === "dead") { this.blip(120, 0.30, "sawtooth", 0.05); }
     },
@@ -61,7 +62,7 @@
     return c.charAt(0) + c.slice(1).toLowerCase();
   };
   const WORDS = { spot: "spot on", good: "good eye", close: "so close", off: "see me" };
-  let misses = 0;               // parts of the skull already drawn this run
+  let misses = 0;               // hearts already lost this run
   let resultDay = 0;            // the day on the result screen
 
   // Copy without the share sheet. Resolves true only if the text really got there.
@@ -131,9 +132,9 @@
     },
     clearVerdict() { $("screen-play").classList.remove("judged"); $("verdict").textContent = ""; },
 
-    // The skull: head, face, teeth. One part per miss, and three is dead.
-    drawSkull(n) {
-      $("skull").innerHTML = Pen.skull(n, n > misses);
+    // Health: three hearts, one gone per miss. None left is dead.
+    drawHealth(n) {
+      $("health").innerHTML = Pen.hearts(n, n > misses);
       misses = n;
       Pen.fit();
     },
@@ -141,20 +142,20 @@
     updateHUD(e) {
       if (e.mode === "daily") {
         const rec = Daily.get(e.day), r = rec ? rec.r : [];
-        this.drawSkull(r.filter(x => x[0] < Daily.PASS).length);
+        this.drawHealth(r.filter(x => x[0] < Daily.PASS).length);
         let pips = "";
         for (let i = 0; i < Daily.ROUNDS; i++) {
           pips += '<i class="pip"' + (i < r.length ? ' data-tier="' + Daily.tier(r[i][0]) + '"' : i === e.round - 1 ? ' data-now="1"' : "") + "></i>";
         }
-        $("hearts").innerHTML = pips;
+        $("pips").innerHTML = pips;
         $("combo").textContent = "";
         $("score").textContent = Math.max(1, e.round) + "/" + Daily.ROUNDS;
         return;
       }
       $("score").textContent = e.score;
       $("combo").textContent = e.combo > 1 ? "×" + e.combo : "";
-      $("hearts").textContent = "";
-      this.drawSkull(e.maxLives - e.lives);
+      $("pips").textContent = "";
+      this.drawHealth(e.maxLives - e.lives);
     },
 
     // Four ways to land, by eye-score tier. A near miss leans once and settles;

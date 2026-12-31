@@ -80,7 +80,8 @@ function knob(rng, label, get, put, hex, goal, half) {
 function handle(p, ink, fill, sideways) {
   const g = add(p, "g", { style: "cursor:" + (sideways ? "ew" : "ns") + "-resize" }), d = [-6, 0, 6].map(k => sideways ? "M" + k + " -6V6" : "M-6 " + k + "H6").join("");
   const ring = add(g, "circle", { r: 17, fill, stroke: ink, "stroke-width": PEN }), grip = add(g, "path", { d, stroke: ink, "stroke-width": PEN, "stroke-linecap": "round", fill: "none" });
-  return { put(x, y) { set(g, { transform: "translate(" + x + " " + y + ")" }); }, hold(on) { set(ring, { fill: on ? ink : fill }); set(grip, { stroke: on ? fill : ink }); } };
+  return { put(x, y) { set(g, { transform: "translate(" + x + " " + y + ")" }); }, hold(on) { set(ring, { fill: on ? ink : fill }); set(grip, { stroke: on ? fill : ink }); },
+    lock() { set(ring, { fill: ink }); set(grip, { d: "M0 0h0", stroke: fill, "stroke-width": 9 }); const a = ring.animate([{ transform: "scale(1.35)" }, { transform: "scale(1)" }], { duration: 180, easing: "ease-out" }); a.id = "lock"; } };
 }
 
 let uid = 0;   // several stages can share a page, and ids must not
@@ -306,11 +307,12 @@ const POSTERS = [
       set(cord, { x1: hx, x2: hx }); grip.put(hx, by); set(bar, { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }); items.forEach((o, i) => { const v = at(o.x); pcs[i].setAttribute("transform", "translate(" + v + ")"); }); };
     tilt(0);
     return { move(dx) { h = clamp(h + dx, 6, L - 6); tilt(0); }, solve() { h = com; tilt(0); },
-      finish() { const d = h - com, end = clamp(-d * 0.0065, -0.38, 0.38), t0 = performance.now();
+      finish() { const d = h - com, end = clamp(-d * 0.0065, -0.38, 0.38), LOCK = 500, t0 = performance.now() + LOCK;
         const swing = (t) => { const s = Math.min(1, (t - t0) / 1500); tilt(end * (1 - Math.exp(-5 * s) * Math.cos(s * 13))); if (s < 1) requestAnimationFrame(swing); else tilt(end); };
-        requestAnimationFrame(swing);
-        if (Math.abs(d) > 5) { const m = add(st, "path", { d: "M" + (x0 + com) + " " + (by - 20) + "l-8 -13h16Z", fill: "#d8232a" }); m.style.animation = "fade .5s"; }
-        return { r: Math.abs(d) / 15, note: px(d, "too far left", "too far right"), key: Math.abs(d) > 5 ? "The red arrow marks the true balance." : "Dead level." }; } };
+        // the string locks on, a beat, then the bar tips; the score waits for it
+        grip.lock(); if (window.UI && UI.sound) UI.sound("lock"); setTimeout(() => requestAnimationFrame(swing), LOCK);
+        if (Math.abs(d) > 5) { const m = add(st, "path", { d: "M" + (x0 + com) + " " + (by - 20) + "l-8 -13h16Z", fill: "#d8232a" }); m.style.animation = "fade .5s 1.1s backwards"; }
+        return { after: LOCK + 600, r: Math.abs(d) / 15, note: px(d, "too far left", "too far right"), key: Math.abs(d) > 5 ? "The red arrow marks the true balance." : "Dead level." }; } };
   } }
 ];
 
@@ -491,7 +493,9 @@ POSTERS.push({ id: "proofread", command: "PROOFREAD!", say: "One mistake got pas
       { c: ["JUST", "ONE LAST", "ROUND OF", "TINY CHANGES"], at: 3, b: "OF TINY CHANGES", dup: 1 }, { c: ["WE", "NEED IT", "LIVE BY THE", "END OF TODAY"], at: 3, b: "THE END OF TODAY", dup: 1 },
       { c: ["IT", "HAS TO", "FEEL LIKE A", "REAL BRAND"], at: 3, b: "A REAL BRAND", dup: 1 }, { c: ["KEEP", "IT CLEAN", "BUT MAKE IT", "REALLY POP"], at: 3, b: "IT REALLY POP", dup: 1 },
       { c: ["WHO", "MOVED", "MY LAYER TO", "THE BOTTOM"], at: 3, b: "TO THE BOTTOM", dup: 1 }, { c: ["PUT", "THE BIG", "IDEA IN THE", "MIDDLE"], at: 3, b: "THE MIDDLE", dup: 1 },
-      { c: ["OUR", "NEW SITE", "IS GOING", "LIVE TOMORROW"], at: 3, b: "LIVE TOMMOROW", w: 1 }, { c: ["YOUR", "BRAND", "GUIDELINES", "ARE ATTACHED"], at: 2, b: "GUIDLEINES", w: 0 }]);
+      { c: ["OUR", "NEW SITE", "IS GOING", "LIVE TOMORROW"], at: 3, b: "LIVE TOMMOROW", w: 1 }, { c: ["YOUR", "BRAND", "GUIDELINES", "ARE ATTACHED"], at: 2, b: "GUIDLEINES", w: 0 },
+      { c: ["MAKE", "THE LOGO", "A LITTLE BIT", "BIGGER PLEASE"], at: 3, b: "BIGGER PLAESE", w: 1 }, { c: ["A", "BRAND IS", "MORE THAN", "ITS LOGO"], at: 3, b: "IT’S LOGO", w: 0 },
+      { c: ["DO", "NOT", "STRETCH THE", "TYPEFACE"], at: 3, b: "TYPFACE", w: 0 }, { c: ["SEE", "YOU AT", "THE MEETING", "ON WEDNESDAY"], at: 3, b: "ON WENDESDAY", w: 1 }]);
     const look = choose(rng, ["#ffcf26", "#ff8d5c", "#8fc9ea", "#f3a3c0"]), lines = p.c.slice(); lines[p.at] = p.b;
     add(st, "rect", { width: W, height: H, fill: look });
     const D = "M195 48L354 488H36Z"; add(st, "path", { d: D, fill: PAPER, stroke: INK, "stroke-width": 32, "stroke-linejoin": "round" }); add(st, "path", { d: D, fill: PAPER, stroke: PAPER, "stroke-width": 6, "stroke-linejoin": "round" });
@@ -704,8 +708,9 @@ function poster(game) {
         if (!live || settled || (live.ready && !live.ready())) return;
         settled = true; clearTimeout(rest); sliders.classList.add("done");
         const f = live.finish();
-        say.textContent = f.key; hint.textContent = "";
-        ctx.judge(f.r * strict, f.note);
+        hint.textContent = ""; const tell = () => { if (!gone) say.textContent = f.key; };
+        if (f.after) setTimeout(tell, f.after); else tell();
+        ctx.judge(f.r * strict, f.note, f.after);
       }
       ctx.controls({
         nudge(dx, dy, f) { if (live && live.knobs) { const K = live.knobs, last = K.length - 1; if (dx) slide(0, K[0].at() + dx / 300); if (dy) slide(last, K[last].at() - dy / 300); return; } if (!live || live.tap || live.step) return; if (live.two && f && !f.kx && !f.ky) { if (!settled) { touched = true; live.two(dx, dy); } } else go(dx, dy); },
