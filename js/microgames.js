@@ -254,7 +254,7 @@
         }
         block.appendChild(row);
         wrap.appendChild(block);
-        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both loose letters back into place, then lock in", "letter", "set")));
+        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "Drag both loose letters back into place.", "letter", "set")));
         stage.appendChild(wrap);
 
         const offs = targets.map(() => [
@@ -314,8 +314,16 @@
           if (strayIdx.indexOf(i) >= 0) { bar.classList.add("align-stray"); strays.push(bar); }
           stack.appendChild(bar);
         }
+        // four more that stay put, so the edge to match is plain and red reads as the odd one
+        // out. Drawn last: the day's puzzle is the same with or without them.
+        [0, 2, 4, 5].forEach((at, k) => {
+          const bar = el("div", "align-bar");
+          if (horiz) bar.style.width = Math.round(rand(ctx.rng, 42, 96)) + "%";
+          else bar.style.height = Math.round(rand(ctx.rng, 46, 128)) + "px";
+          stack.insertBefore(bar, stack.children[at + k] || null);
+        });
         wrap.appendChild(stack);
-        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both red ones into line with the rest, then lock in", "red one", "set")));
+        wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "Drag the two red bars into line with the black ones.", "red one", "set")));
         stage.appendChild(wrap);
 
         const show = (i) => { strays[i].style.transform = horiz ? "translateX(" + offs[i] + "px)" : "translateY(" + offs[i] + "px)"; };
@@ -360,6 +368,7 @@
         const tolIn = Math.max(4, 11 - (d - 1) * 2);          // arrow in badge (box-centering stops passing)
 
         // bound the starting offset so the badge stays fully on-field
+        arena.classList.add("field");                         // the box it is centered in
         const rect = arena.getBoundingClientRect();
         const bound = Math.max(40, Math.min(rect.width, rect.height) / 2 - S / 2 - 16);
         const maxWrong = Math.min(bound, 50 + d * 10);
@@ -391,7 +400,7 @@
         arena.appendChild(mark);
 
         const hint = el("div", "mg-hint center-hint", how(ctx,
-          "center the badge, center the arrow in it, then lock in",
+          "Center the badge in the box, then the arrow in the badge.",
           ctx.twin ? "left stick: the badge · right stick: the arrow · RT or Ⓐ to set"
                    : "stick moves the badge · Ⓐ for the arrow · Ⓐ to set",
           "arrows move the badge · Enter for the arrow · Enter to set"));
@@ -437,7 +446,7 @@
           }
         });
         return {
-          destroy() { hands.destroy(); badge.remove(); mark.remove(); hint.remove(); cross.remove(); ghosts.forEach(g => g.remove()); },
+          destroy() { arena.classList.remove("field"); hands.destroy(); badge.remove(); mark.remove(); hint.remove(); cross.remove(); ghosts.forEach(g => g.remove()); },
           timeUp() { hands.timeUp(); }
         };
       }
@@ -469,9 +478,9 @@
 
         const wrap = el("div", "pick-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
-          "tap the one you can actually read, then lock in",
-          "move to the one you can actually read · Ⓐ",
-          "arrows to the one you can actually read · Enter")));
+          "White type on four colors. Tap the one that is easiest to read.",
+          "White type on four colors. Move to the easiest one to read · Ⓐ",
+          "White type on four colors. Arrows to the easiest one to read · Enter")));
         const row = el("div", "pick-row");
         let answered = false, focus = -1, touched = false;
         function choose(i) {
@@ -479,6 +488,9 @@
           const won = i === correctIdx;
           setFocus(-1);
           markChoice(row.children[correctIdx], won ? null : row.children[i]);
+          // the reason, on the chips themselves: how far each color stands off the white
+          chips.forEach((c, k) => { if (k !== i || won) row.children[k].firstChild.nodeValue = contrast(c).toFixed(1); });
+          explain(wrap, "The number is contrast with white. The highest reads best.");
           const got = contrast(chips[i]), best = contrast(chips[correctIdx]);
           ctx.score(won ? 100 : Math.round(60 * got / best), got.toFixed(1) + " : 1 contrast");
         }
@@ -528,7 +540,7 @@
 
         const wrap = el("div", "odd-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", how(ctx,
-          "tap the tile that's different, then lock in",
+          "Tap the tile that’s different.",
           "move to the tile that's different · Ⓐ",
           "arrows to the tile that's different · Enter")));
         const grid = el("div", "odd-grid");
@@ -601,10 +613,10 @@
 
         const wrap = el("div", "color-wrap");
         wrap.appendChild(el("div", "mg-hint mg-hint-top", hint + (duo
-          ? how(ctx, " · place both, then lock in",
+          ? how(ctx, ". Place both.",
               ctx.twin ? " · one stick each · RT or Ⓐ to lock" : " · place one, Ⓐ, place the other, Ⓐ",
               " · arrows, Enter, then the other, Enter")
-          : how(ctx, " · same brightness too · then lock in",
+          : how(ctx, ", just as bright.",
               ctx.twin ? " · left stick: color · right stick: brightness · RT or Ⓐ" : " · stick, Ⓐ, then brightness, Ⓐ",
               " · arrows, Enter, then brightness, Enter"))));
         const swatch = el("div", "color-target");
@@ -807,8 +819,8 @@
       }
     };
   }
-  const cc = colorGame("complement", "COMPLEMENT!", "find this color's complement");
-  const ct = colorGame("triad", "TRIAD!", "find both triad partners of this color");
+  const cc = colorGame("complement", "COMPLEMENT!", "Find the color opposite this one on the wheel");
+  const ct = colorGame("triad", "TRIAD!", "Find the two colors a third of the wheel away from this one");
   MICROGAMES[cc.id] = cc;
   MICROGAMES[ct.id] = ct;
 
@@ -840,7 +852,7 @@
 
       const wrap = el("div", "mix-wrap");
       wrap.appendChild(el("div", "mg-hint mg-hint-top", twoHint(ctx,
-        "slide both lights until the bottom matches the top, then lock in", "light", "lock")));
+        "Slide both lights until the bottom color matches the top.", "light", "lock")));
       const row = el("div", "mix-row");
       const chips = el("div", "mix-chips");
       const target = el("div", "mix-chip"), mine = el("div", "mix-chip");
@@ -886,9 +898,9 @@
   };
 
   // ---------- HALVE! — one cut, two equal halves, judged by area ----------
-  // No midline, no ruler. Two-handed: the blade has two ends, the left stick
-  // carries one and the right stick the other, each in any direction, so you set
-  // both where the cut falls and how it leans. Any line that splits the area
+  // No midline, no ruler. Two-handed: the blade has two ends, each on its own
+  // upright rail, so an end only goes up or down. Together they set where the cut
+  // falls and how it leans. Any line that splits the area
   // evenly wins. The shape and its rotation change every round.
   // (Touch / mouse: drag an end, or the blade itself, then Lock in. One stick or the
   // keyboard: slides the whole blade.)
@@ -912,7 +924,7 @@
       const pts = HALVE_SHAPES[pick(ctx.rng, names)].map(p => [p[0] * cr - p[1] * sr, p[0] * sr + p[1] * cr]);
       const tol = Math.max(3, 8 - (d - 1) * 1.25);            // percentage points off 50/50
       const total = polyArea(pts);
-      const LIM = 140, MIN = 40;                               // ends stay on the board, and apart
+      const LIM = 140, RAIL = 132;                             // how far an end travels, and where the rails stand
 
       // The cut is the whole line through the two ends: A (left hand), B (right hand).
       let A, B;
@@ -940,9 +952,12 @@
         const ux = Math.cos(lean), uy = Math.sin(lean);
         const c = { nx: -uy, ny: ux }, s = span(c);
         const t0 = clamp(halfAt(c) + sign(ctx.rng) * (s[1] - s[0]) * rand(ctx.rng, 0.26, 0.42), s[0] - 8, s[1] + 8);
-        const mx = c.nx * t0, my = c.ny * t0;
-        A = [clamp(mx - ux * 115, -LIM, LIM), clamp(my - uy * 115, -LIM, LIM)];
-        B = [clamp(mx + ux * 115, -LIM, LIM), clamp(my + uy * 115, -LIM, LIM)];
+        // where that line meets each rail
+        const y = (x) => clamp((t0 - c.nx * x) / c.ny, -LIM, LIM);
+        A = [-RAIL, y(-RAIL)]; B = [RAIL, y(RAIL)];
+        // a steep line can be flattened by the end of a rail: keep the start clearly off the half
+        const off = () => { const k = cutOf(A, B); return frac(k, k.t) - 0.5; };
+        for (let i = 0, way = off() < 0 ? -1 : 1; i < 40 && Math.abs(off()) < 0.2; i++) { A = [-RAIL, clamp(A[1] + way * 4, -LIM, LIM)]; B = [RAIL, clamp(B[1] + way * 4, -LIM, LIM)]; }
       })();
       const startA = A, startB = B;
 
@@ -950,14 +965,16 @@
       const svg = svgEl("svg", { viewBox: "-150 -150 300 300", class: "halve-svg" });
       const shape = svgEl("polygon", { class: "halve-shape", points: ptsAttr(pts) });
       const blade = svgEl("line", { class: "halve-blade" });
-      const handA = svgEl("circle", { class: "halve-hand", r: 9 });
-      const handB = svgEl("circle", { class: "halve-hand", r: 9 });
+      const rails = [-RAIL, RAIL].map(x => svgEl("line", { class: "halve-rail", x1: x, x2: x, y1: -LIM, y2: LIM }));
+      const hand = () => { const g = svgEl("g", { class: "halve-hand" }); g.appendChild(svgEl("circle", { r: 14 })); g.appendChild(svgEl("path", { d: "M-5 -5H5M-5 0H5M-5 5H5" })); return g; };
+      const handA = hand(), handB = hand();
+      rails.forEach(n => svg.appendChild(n));
       svg.appendChild(shape); svg.appendChild(blade); svg.appendChild(handA); svg.appendChild(handB);
       wrap.appendChild(svg);
       const hint = el("div", "mg-hint", how(ctx,
-        "drag each end of the blade — two equal halves — then lock in",
-        ctx.twin ? "one stick per end · RT or Ⓐ to cut" : "stick moves the blade · Ⓐ to cut",
-        "arrows move the blade · Enter to cut"));
+        "Slide each end up or down. Cut the shape into two equal halves.",
+        ctx.twin ? "one stick per end · RT or Ⓐ to cut" : "stick up or down moves the blade, sideways tilts it · Ⓐ to cut",
+        "up and down move the blade, left and right tilt it · Enter to cut"));
       wrap.appendChild(hint);
       stage.appendChild(wrap);
 
@@ -977,9 +994,10 @@
       };
       const draw = () => {
         const c = cutOf(A, B);
-        lineAt(blade, c, c.t);
-        handA.setAttribute("cx", A[0]); handA.setAttribute("cy", A[1]);
-        handB.setAttribute("cx", B[0]); handB.setAttribute("cy", B[1]);
+        blade.setAttribute("x1", A[0]); blade.setAttribute("y1", A[1]);
+        blade.setAttribute("x2", B[0]); blade.setAttribute("y2", B[1]);
+        handA.setAttribute("transform", "translate(" + A + ")");
+        handB.setAttribute("transform", "translate(" + B + ")");
         // test hooks: the ends, the blade's normal, and px still to travel along it
         svg.dataset.a = A[0].toFixed(2) + "," + A[1].toFixed(2);
         svg.dataset.b = B[0].toFixed(2) + "," + B[1].toFixed(2);
@@ -989,21 +1007,13 @@
       draw();
 
       let settled = false, touched = false;
-      // which: "a" | "b" | "all" (the whole blade, keeping its lean). Deltas in svg units.
-      function moveEnds(which, dx, dy) {
-        if (settled) return;
-        let na = A, nb = B;
-        if (which === "all") {
-          dx = clamp(dx, -LIM - Math.min(A[0], B[0]), LIM - Math.max(A[0], B[0]));
-          dy = clamp(dy, -LIM - Math.min(A[1], B[1]), LIM - Math.max(A[1], B[1]));
-          na = [A[0] + dx, A[1] + dy]; nb = [B[0] + dx, B[1] + dy];
-        } else {
-          const p = which === "a" ? A : B;
-          const q = [clamp(p[0] + dx, -LIM, LIM), clamp(p[1] + dy, -LIM, LIM)];
-          if (which === "a") na = q; else nb = q;
-        }
-        if (Math.hypot(nb[0] - na[0], nb[1] - na[1]) < MIN) return;
-        A = na; B = nb; touched = true;
+      // which: "a" | "b" | "all" (the whole blade, keeping its lean). dy in svg units.
+      function moveEnds(which, dy) {
+        if (settled || !dy) return;
+        if (which === "all") dy = clamp(dy, -LIM - Math.min(A[1], B[1]), LIM - Math.max(A[1], B[1]));
+        if (which !== "b") A = [A[0], clamp(A[1] + dy, -LIM, LIM)];
+        if (which !== "a") B = [B[0], clamp(B[1] + dy, -LIM, LIM)];
+        touched = true;
         draw();
       }
       function finish() {
@@ -1025,7 +1035,7 @@
           const truth = svgEl("line", { class: "halve-true" }); lineAt(truth, c, halfAt(c)); svg.appendChild(truth);
           explain(wrap, "The gap is your cut. The dashed line is the even one.");
         }
-        blade.style.opacity = "0";
+        blade.style.opacity = "0"; rails.forEach(n => n.remove());
         handA.remove(); handB.remove();
         ctx.judge(off / tol, (f * 100).toFixed(1) + " : " + (100 - f * 100).toFixed(1));
       }
@@ -1040,8 +1050,8 @@
       function down(e) {
         if (settled) return;
         const p = at(e);
-        const da = Math.hypot(p[0] - A[0], p[1] - A[1]), db = Math.hypot(p[0] - B[0], p[1] - B[1]);
-        let which = Math.min(da, db) > 55 ? "all" : da < db ? "a" : "b";
+        // near a rail takes that end, wherever it is; the middle carries the whole blade
+        let which = p[0] < -RAIL / 2 ? "a" : p[0] > RAIL / 2 ? "b" : "all";
         for (const k in grabs) if (grabs[k].which === which) which = which === "a" ? "b" : which === "b" ? "a" : which;
         grabs[e.pointerId] = { which: which, last: p };
         try { svg.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1051,7 +1061,7 @@
         const g = grabs[e.pointerId];
         if (!g) return;
         const p = at(e);
-        moveEnds(g.which, p[0] - g.last[0], p[1] - g.last[1]);
+        moveEnds(g.which, p[1] - g.last[1]);
         g.last = p;
       }
       function up(e) { delete grabs[e.pointerId]; }
@@ -1061,14 +1071,15 @@
       svg.addEventListener("pointercancel", up);
 
       ctx.controls({
-        // two sticks: left stick carries the left end, d-pad / arrows slide the whole blade
+        // two sticks: one for each end. One stick, d-pad or arrows: up and down slide the
+        // whole blade, sideways tilts it
         nudge(dx, dy, f) {
-          const kx = f ? f.kx : 0, ky = f ? f.ky : 0;
-          if (!ctx.twin) { moveEnds("all", dx * unit, dy * unit); return; }
-          if (kx || ky) moveEnds("all", kx * unit, ky * unit);
-          if (dx - kx || dy - ky) moveEnds("a", (dx - kx) * unit, (dy - ky) * unit);
+          const kx = f ? f.kx : 0, ky = f ? f.ky : 0, whole = ctx.twin ? [kx, ky] : [dx, dy];
+          moveEnds("all", whole[1] * unit);
+          if (whole[0]) { moveEnds("a", -whole[0] * unit); moveEnds("b", whole[0] * unit); }
+          if (ctx.twin) moveEnds("a", (dy - ky) * unit);
         },
-        nudge2(dx, dy) { moveEnds("b", dx * unit, dy * unit); },
+        nudge2(dx, dy) { moveEnds("b", dy * unit); },
         cancel() { if (settled) return; A = startA; B = startB; draw(); },
         confirm: finish
       });
@@ -1108,7 +1119,7 @@
       frame.appendChild(el("div", "str-art" + (ctx.rng() < 0.5 ? " str-art-round" : "")));
       wrap.appendChild(frame);
       const hint = el("div", "mg-hint str-hint", how(ctx,
-        "drag either side until it hangs level, then lock in",
+        "Drag either side until it hangs level.",
         ctx.twin ? "one stick per side · RT or Ⓐ to hang it" : "stick tilts it · Ⓐ to hang it",
         "up / down tilts it · Enter to hang it"));
       wrap.appendChild(hint);
@@ -1204,7 +1215,7 @@
         block.appendChild(row);
       });
       wrap.appendChild(block);
-      wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "drag both marked lines until every gap matches, then lock in", "marked line", "set")));
+      wrap.appendChild(el("div", "mg-hint", twoHint(ctx, "Drag both marked lines until every gap matches.", "marked line", "set")));
       stage.appendChild(wrap);
 
       const offs = loose.map(() => sign(ctx.rng) * lh * rand(ctx.rng, 0.28, 0.45));
