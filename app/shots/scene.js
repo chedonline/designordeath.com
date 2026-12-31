@@ -9,6 +9,9 @@
   }
   window.addEventListener("load", () => setTimeout(() => {
     if (scene === "result") document.getElementById("btn-daily").click();
-    else if (scene !== "home") document.getElementById("btn-play").click();
+    else if (scene !== "home") {
+      document.getElementById("btn-play").click();
+      setTimeout(() => Engine.stopTimer(), 3500);   // hold the clock, so a slow simulator can't run it out
+    }
   }, 1500));
 })();
