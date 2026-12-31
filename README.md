@@ -19,6 +19,8 @@ Anything short of spot on shows your own answer beside the right one: red is you
 
 Fair limits: type games allow a share of the type size, never fixed pixels, so phone and desktop are equally hard. Color games compare how different two colors *look* (`looksOff` in `js/microgames.js`, OKLab distance), not raw RGB or hue degrees.
 
+Someone's very first game on a browser holds its clock until their first touch, key or stick move (`Engine.isNew`, `dod_met` in localStorage). It happens once and never changes a score.
+
 Daily results live in localStorage (`dod_daily`), saved after each game, so leaving halfway keeps your place.
 
 ## Your eye
@@ -30,6 +32,7 @@ Scores add up to a reading in three skills (type, color, space), a habit when sl
 ```
 index.html          5 screens (home / play / over / daily result / your eye) + script order
 css/style.css        the red pen look: paper, ink, one red
+og.png               the picture a shared link shows, 1200 x 630
 art/                 museum objects cut out for Slice (Cleveland Museum of Art Open Access, CC0)
 fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
 js/pen.js            the red pen: rings, ticks, hearts and the skulls, all one line width
