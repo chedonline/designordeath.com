@@ -134,7 +134,7 @@ const POSTERS = [
       } };
   } },
 
-{ id: "join", command: "JOIN!", say: "Run every stripe straight through, behind the block.",
+{ id: "join", command: "JOIN!", say: "Line up the stripes, as if they run behind the block.",
   make(st, rng) {
     const pal = choose(rng, [
       { f: "#f6e7c8", b: "#16306e", s: ["#e4472b", "#f28a2e", "#f7c23c", "#3f9c8f", "#1f5fa8"] }, { f: "#ffc9d8", b: "#5b1140", s: ["#c81d4e", "#f0562f", "#ffb01f", "#ffe9b0", "#2a8c82"] },
@@ -158,7 +158,7 @@ const POSTERS = [
   } },
 
 /* ---- find what belongs ---- */
-{ id: "transplant", command: "TRANSPLANT!", say: "This Q lost its tail. Give it back its own.",
+{ id: "transplant", command: "TRANSPLANT!", say: "This Q lost its tail. Tap the one that matches.",
   make(st, rng) {
     const look = choose(rng, [["#ffcf33", "#ffe08a"], ["#f58b6c", "#f9b49f"], ["#9ccfb8", "#c4e4d5"]]);
     add(st, "rect", { width: W, height: H, fill: look[0] });
@@ -200,7 +200,7 @@ const POSTERS = [
         return { r: off / 0.042, note: c.slip(), key: off > 0.014 ? "Left is yours. Right is the sunset." : "The sky just works." }; } };
   } },
 
-{ id: "lamp", command: "LAMP!", say: "Someone moved the lamp. Read the shadows and put it back.",
+{ id: "lamp", command: "LAMP!", say: "Drag the lamp to where these shadows are coming from.",
   make(st, rng) {
     const pal = choose(rng, [{ f: "#24356f", s: "#17234f", c: ["#f2674a", "#f6c445", "#ef9fbd", "#66c3b7", "#f4ead2"], l: "#f8cf5c" }, { f: "#7a2140", s: "#54132b", c: ["#f29d38", "#f7d9c4", "#e85a4f", "#7fc3c9", "#f4c93c"], l: "#ffd9a0" },
       { f: "#1d5a52", s: "#113d38", c: ["#f4c93c", "#f28d6c", "#f6ead0", "#a9d6e5", "#e2574c"], l: "#ffe28a" }]);
@@ -234,7 +234,7 @@ const POSTERS = [
   } },
 
 /* ---- put it right ---- */
-{ id: "widow", command: "WIDOW!", say: "Reset the headstone: no lonely last word, and an even right edge.",
+{ id: "widow", command: "WIDOW!", say: "Change the width: no word alone at the end, and an even right edge.",
   make(st, rng) {
     const look = choose(rng, [["#4f7d4c", "#e9e4d6"], ["#d9683f", "#f5e9d8"], ["#5c6fb1", "#ece8dc"]]);
     const text = choose(rng, ["Here lies the last word, left alone at the bottom by a designer who went home early.", "She never did like being set apart from the rest of the family. Nobody checked the proof.", "He asked for a bigger logo. We made it bigger. He asked again. May they both rest now.", "Beloved line of body copy, taken too soon by a text box that was one word too narrow."]).split(" ");
@@ -260,7 +260,7 @@ const POSTERS = [
         return { r: miss, note: m.alone ? "you left a widow" : miss > 1 / 3 ? "ragged edge" : "she rests easy", key: miss > 1 / 3 ? "This is the smoothest setting." : "No widow, even edge." }; } };
   } },
 
-{ id: "register", command: "REGISTER!", say: "The press slipped. Drag until every ink lands in place.",
+{ id: "register", command: "REGISTER!", say: "The colors printed out of line. Drag until they line up.",
   make(st, rng) {
     add(st, "rect", { width: W, height: H, fill: "#fbf6ea" });
     const INKS = ["#ffd61f", "#ff6f9f", "#1f9bd1"];
@@ -353,7 +353,7 @@ POSTERS.push(
         const w = o.nx - o.x + 34; const ring = add(add(st, "svg", { x: o.x - 17, y: o.y - o.fs * 0.75, width: w, height: o.fs * 1.02, viewBox: "0 0 120 88", preserveAspectRatio: "none", overflow: "visible" }), "path", { d: RING, fill: "none", stroke: look[1], "stroke-width": PEN, "vector-effect": "non-scaling-stroke" }); ring.style.animation = "fade .5s";
         return { r: ok ? 0 : 3, note: ok ? "caught it" : "that one is the real thing", key: "White is the fake. Behind it, the true italic." }; } }; } },
 
-{ id: "ghost", command: "GHOST!", say: "Make the ghost vanish in black and white. Change only the background.",
+{ id: "ghost", command: "GHOST!", say: "Make the background exactly as light as the ghost. Ignore the color.",
   make(st, rng) {
     const p = choose(rng, [{ g: "#ff7a2f", h: [-0.1, -0.055] }, { g: "#f472a8", h: [-0.11, 0.075] }, { g: "#ffd12e", h: [0.1, -0.13] }, { g: "#4fc4b0", h: [0.13, 0.04] }, { g: "#8f7ae0", h: [0.02, 0.11] }]);
     const want = toLab(p.g)[0], lab = (l) => [l, p.h[0], p.h[1]], real = (l) => toLab(toHex(lab(l)))[0];
@@ -367,7 +367,7 @@ POSTERS.push(
       finish() { const d = real(l) - want, gray = (v) => toHex([v, 0, 0]);
         [bg, ...face, body, ...arms].forEach(n => { n.style.transition = "fill .8s"; n.style.fill = n.getAttribute("fill"); }); bg.getBoundingClientRect();
         [bg, ...face].forEach(n => { n.style.fill = gray(real(l)); }); [body, ...arms].forEach(n => { n.style.fill = gray(want); });
-        return { r: Math.abs(d) / 0.045, note: Math.abs(d) < 0.014 ? "gone without a trace" : d < 0 ? "background too dark" : "background too light", key: Math.abs(d) < 0.014 ? "Same value. No ghost." : "The same poster in black and white." }; } }; } },
+        return { r: Math.abs(d) / 0.045, note: Math.abs(d) < 0.014 ? "gone without a trace" : d < 0 ? "background too dark" : "background too light", key: Math.abs(d) < 0.014 ? "Just as light. In black and white, no ghost." : "In black and white, you can still see the ghost." }; } }; } },
 
 { id: "yolk", command: "YOLK!", say: "Make both yolks the same size. The egg whites will try to fool you.",
   make(st, rng) {
@@ -397,7 +397,7 @@ POSTERS.push(
       finish() { const d = stemAt(w) * s3 / S - 1; if (Math.abs(d) > 0.045) { const g = T[2].cloneNode(true); set(g, { y: ys[2] + 72, opacity: 0.55 }); g.style.animation = "fade .5s"; st.appendChild(g); } w = goal; show();
         return { r: Math.abs(d) / 0.13, note: Math.abs(d) < 0.02 ? "the same stroke" : Math.round(Math.abs(d) * 100) + "% too " + (d < 0 ? "thin" : "thick"), key: Math.abs(d) > 0.045 ? "Yours is the faint line below. Above it, all three match." : "One stroke, three sizes." }; } }; } },
 
-{ id: "glass", command: "GLASS!", say: "These fish are tinted glass. Mix the color where they cross.",
+{ id: "glass", command: "GLASS!", say: "Two see-through fish. Mix the color you would see where they overlap.",
   make(st, rng) {
     const [a, b, f] = choose(rng, [["#ffc53d", "#f2789f", "#fdf6e6"], ["#7fd0e8", "#f7d34a", "#fbf7ee"], ["#f59a6b", "#8fb4f0", "#fdf6ec"], ["#b6da6a", "#f59ab8", "#fbf8ea"]]);
     const mul = "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * parseInt(b.slice(i, i + 2), 16) / 255).toString(16).padStart(2, "0")).join(""), goal = toLab(mul);
@@ -431,7 +431,7 @@ POSTERS.push(
         S.forEach(o => { const n = add(g, "line", { x1: -o.x, y1: o.y, x2: o.x, y2: o.y, stroke: PAPER, "stroke-width": PEN, "stroke-dasharray": "1 8", "stroke-linecap": "round" }); n.style.animation = "fade .6s"; }); add(g, "line", { y1: -200, y2: 200, stroke: pal.b, "stroke-width": PEN, "stroke-dasharray": "1 8", "stroke-linecap": "round" });
         return { r: m / 9, note: m < 1 ? "a perfect fold" : Math.round(m) + " px off", key: m > 3 ? "Red is yours. Fold along the dotted line." : "Fold it in half and it matches." }; } }; } },
 
-{ id: "hang", command: "HANG!", say: "Hang the quote mark in the margin, so the words line up down the left.",
+{ id: "hang", command: "HANG!", say: "Line up the words on the left. Leave the quote mark hanging outside.",
   make(st, rng) {
     const look = choose(rng, [["#f3a6bd", "#7a0f2e", "#fbfaf7"], ["#244c3f", "#f6e7c8", "#ff9a5a"], ["#ffcc33", INK, "#e2412e"], ["#c9d8f4", "#1a2f7a", "#e2412e"]]), q = choose(rng, [["Can it", "pop a", "little", "more?"], ["Make", "the logo", "bigger."], ["Love it.", "Now", "start", "over."], ["Can we", "see one", "more", "option?"], ["Looks", "fine on", "my", "phone."]]);
     add(st, "rect", { width: W, height: H, fill: look[0] });
