@@ -33,6 +33,16 @@
       const all = here("button");
       if (!all.length) return;
       let i = all.indexOf(document.activeElement);
+      // On the calendar, up and down go a week at a time, and off its edge to the next button.
+      if (dy && i >= 0 && all[i].classList.contains("day")) {
+        const mid = (n) => { const r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+        const [x, y] = mid(all[i]);
+        const to = all.map(n => { const p = mid(n); return { n: n, far: (p[1] - y) * dy, off: Math.abs(p[0] - x) }; })
+          .filter(p => p.far > 4).sort((a, b) => Math.abs(a.far - b.far) > 4 ? a.far - b.far : a.off - b.off)[0];
+        if (to) { to.n.focus(); return; }
+        const rest = all.filter(n => !n.classList.contains("day"));
+        if (rest.length) { rest[dy > 0 ? 0 : rest.length - 1].focus(); return; }
+      }
       if (i < 0) i = all.indexOf(here(".btn-primary")[0]);
       all[(i + (dx + dy > 0 ? 1 : -1) + all.length) % all.length].focus();
     }

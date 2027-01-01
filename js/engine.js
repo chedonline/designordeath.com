@@ -73,6 +73,7 @@
     rng: Math.random,
     current: null,
     day: 0, games: null,      // Daily Death: which day, and its nine games
+    late: false,              // a past day, played after its date
     skill: "", before: null,  // practice: an endless run of one skill, and its score going in
     held: false,              // the first game ever, still waiting for a hand
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
@@ -97,7 +98,8 @@
 
     // skill: practice one skill (eye.js). An endless run in every other way, but it
     // never touches the endless best: it draws from fewer games.
-    start(mode, skill) {
+    // day: a past day to catch up on. Same games, same seeds, kept apart as late.
+    start(mode, skill, day) {
       this.mode = mode || "gauntlet";
       this.skill = skill || "";
       this.before = skill ? Eye.score(skill) : null;
@@ -106,10 +108,11 @@
       this._resolved = false;
       this.rng = Math.random;
       if (this.mode === "daily") {
-        this.day = Daily.today();
-        if (Daily.isDone(this.day)) { UI.showResult(this.day); return; }
+        this.day = day || Daily.today();
+        this.late = this.day < Daily.today();
+        if (Daily.isDone(this.day, this.late)) { UI.showResult(this.day); return; }
         this.games = Daily.run(this.day);
-        const rec = Daily.get(this.day);
+        const rec = Daily.get(this.day, this.late);
         this.round = rec ? rec.r.length : 0;             // left halfway: carry on from there
       }
       window.PlayLog && PlayLog.add("start", this.mode);
@@ -244,14 +247,14 @@
       this.release();                            // answered without a move: that was the first game too
       const daily = this.mode === "daily";
       this._resolved = true;
-      window.PlayLog && PlayLog.add("result", (win ? "pass" : "miss") + ", using " + Input.mode);
+      window.PlayLog && PlayLog.add("result", (eye >= Daily.PASS ? "pass" : "miss") + ", using " + Input.mode);
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
       Input.clear();
 
-      if (daily) Daily.record(this.day, this.current.id, eye, note);
-      else Eye.record(this.current.id, eye, note);
+      if (daily) Daily.record(this.day, this.current.id, eye, note, this.late);
+      if (!daily || this.late) Eye.record(this.current.id, eye, note);   // late play trains the eye, like practice
       if (after) this._wait = setTimeout(() => this.reveal(eye, note, fracLeft), after);
       else this.reveal(eye, note, fracLeft);
     },

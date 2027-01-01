@@ -23,6 +23,10 @@ Someone's very first game on a browser holds its clock until their first touch, 
 
 Daily results live in localStorage (`dod_daily`), saved after each game, so leaving halfway keeps your place.
 
+## Past days
+
+Home and the daily result show the last seven days, with one pen stroke under the current streak. **Past days** is a calendar back to No. 1: a finished day opens its result, a missed one can be played late with that day's own nine games. Late play is saved in `dod_late` and never touches `dod_daily`, the streak or the real day's share text; its marks are in pencil (grey) and its scores count towards Your eye, like practice. A day left halfway is finished late from where it stopped.
+
 ## Your eye
 
 Scores add up to a reading in three skills (type, color, space), a habit when slips keep going one way, and a practice run of the weakest skill. The last five plays of each game count. Daily scores are read from `dod_daily`; endless and practice scores are kept in `dod_eye`. Practice never changes the endless best. A new game needs its id in one skill at the top of `js/eye.js`.
@@ -30,7 +34,7 @@ Scores add up to a reading in three skills (type, color, space), a habit when sl
 ## Structure
 
 ```
-index.html          5 screens (home / play / over / daily result / your eye) + script order
+index.html          6 screens (home / play / over / daily result / your eye / past days) + script order
 css/style.css        the red pen look: paper, ink, one red
 og.png               the picture a shared link shows, 1200 x 630
 art/                 museum objects cut out for Slice (Cleveland Museum of Art Open Access, CC0)

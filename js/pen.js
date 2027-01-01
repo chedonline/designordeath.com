@@ -41,6 +41,9 @@
     miss: () => svg("0 0 48 52", ["M15 38C6 34 3 26 4 19 6 9 15 3 25 4 36 4 44 12 44 22 44 30 40 35 34 38l0 10c-6 2-13 2-19 0z",
       "M16 21l1 4", "M32 21l0 4", "M25 41l0 7"], "pen-miss"),
 
+    // One stroke under a run of days, n of 7 wide.
+    run: (n) => svg("0 0 " + n * 50 + " 10", ["M5 6C" + n * 14 + " 2 " + n * 32 + " 9 " + (n * 50 - 6) + " 4"], "pen-run"),
+
     // Health: three hearts, one gone per miss, from the right. fresh: drain the newest.
     hearts(misses, fresh) {
       const left = 3 - Math.min(3, misses);
