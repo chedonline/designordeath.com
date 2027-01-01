@@ -204,7 +204,7 @@
       if (this._resolved || this.state !== "playing") return;
       const daily = this.mode === "daily";
       this._resolved = true;
-      window.PlayLog && PlayLog.add("result", (win ? "pass" : "miss") + ", using " + Input.mode);
+      window.PlayLog && PlayLog.add("result", (eye >= Daily.PASS ? "pass" : "miss") + ", using " + Input.mode);
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
