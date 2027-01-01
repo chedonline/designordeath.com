@@ -117,6 +117,9 @@
       bar.classList.toggle("low", frac < 0.3);
     },
 
+    // The first game ever: the clock is full and waiting, and the pen says so.
+    setHeld(on) { $("screen-play").classList.toggle("held", on); if (on) Pen.fit(); },
+
     // How close it was, in the Lock in button's place while the answer shows
     showVerdict(eye, note) {
       const v = $("verdict"), tier = Daily.tier(eye);
@@ -275,6 +278,8 @@
       $("btn-endless").addEventListener("click", () => Engine.start("gauntlet"));
       $("btn-result-home").addEventListener("click", () => UI.showHome(Engine));
       $("btn-quit").addEventListener("click", () => Engine.quit());
+      // a first touch anywhere on the game starts a waiting clock
+      document.querySelector(".arena").addEventListener("pointerdown", () => Engine.release(), true);
       const refresh = () => {
         if (!$("screen-home").classList.contains("hidden")) UI.refreshHome();
         if (!$("screen-result").classList.contains("hidden")) UI.refreshResult();

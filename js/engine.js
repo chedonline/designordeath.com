@@ -71,9 +71,25 @@
     rng: Math.random,
     current: null,
     day: 0, games: null,      // Daily Death: which day, and its nine games
+    held: false,              // the first game ever, still waiting for a hand
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
 
     init() { this.best = store.get("dod_best_gauntlet", 0); },
+
+    // Someone's very first game ever, on this browser: the clock waits for their first
+    // move, so they can read what a game is. Once only, and it never touches a score.
+    met: false,
+    isNew() {
+      return !this.met && !store.get("dod_met", 0) && !this.best && !Object.keys(store.get("dod_daily", null) || {}).length;
+    },
+    release() {
+      if (!this.held) return;
+      this.held = false;
+      this.met = true;
+      store.set("dod_met", 1);
+      UI.setHeld(false);
+      this.startTimer(this._duration);
+    },
 
     start(mode) {
       this.mode = mode || "gauntlet";
@@ -111,6 +127,8 @@
       this.saveBest();
       clearTimeout(this._wait);
       this.stopTimer();
+      this.held = false;
+      UI.setHeld(false);
       this.unmount();
       Input.clear();
       this.state = "idle";
@@ -150,6 +168,7 @@
     mountGame() {
       if (this.state !== "intro") return;
       this.state = "playing";
+      this.held = this.isNew();
       const ctx = {
         difficulty: this.difficulty(),
         rng: this.rng,
@@ -157,7 +176,7 @@
         onDrag: onDrag,
         input: Input.mode,                       // pointer | pad | keys (for hint wording)
         twin: Input.twin,                        // a two-stick pad is plugged in
-        controls: (h) => Input.bind(h),          // controller / keyboard handlers
+        controls: (h) => Input.bind(this.held ? this.waking(h) : h),   // controller / keyboard handlers
         judge: (r, note) => this.onResult(eyeScore(r), note),
         score: (n, note) => this.onResult(n, note),
         win: () => this.onResult(100),
@@ -165,7 +184,21 @@
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
       this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
-      this.startTimer(this._duration);
+      if (this.held) {
+        this._deadline = performance.now() + this._duration;
+        UI.setCountdown(1);
+        UI.setHeld(true);
+      } else this.startTimer(this._duration);
+    },
+
+    // The same handlers, except that the first one to do something starts the clock.
+    // A stick reports every frame, so it counts only once it is off centre.
+    waking(h) {
+      const out = Object.assign({}, h);
+      ["nudge", "nudge2", "step", "confirm", "stick", "stick2"].forEach((k) => {
+        if (h[k]) out[k] = (...a) => { if (k.indexOf("stick") < 0 || a[2]) this.release(); return h[k](...a); };
+      });
+      return out;
     },
 
     startTimer(ms) {
@@ -199,6 +232,7 @@
 
     onResult(eye, note) {
       if (this._resolved || this.state !== "playing") return;
+      this.release();                            // answered without a move: that was the first game too
       const daily = this.mode === "daily", win = eye >= Daily.PASS, tier = Daily.tier(eye);
       this._resolved = true;
       window.PlayLog && PlayLog.add("result", (win ? "pass" : "miss") + ", using " + Input.mode);
