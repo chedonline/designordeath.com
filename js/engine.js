@@ -112,6 +112,7 @@
         const rec = Daily.get(this.day);
         this.round = rec ? rec.r.length : 0;             // left halfway: carry on from there
       }
+      window.PlayLog && PlayLog.add("start", this.mode);
       UI.showPlay();
       UI.updateHUD(this);
       this.next();
@@ -162,6 +163,7 @@
         const last = this.current && this.current.id, ids = (this.skill ? Eye.games(this.skill) : Daily.pool()).filter(x => x !== last);
         id = ids[Math.floor(this.rng() * ids.length)];
       }
+      window.PlayLog && PlayLog.add("game", this.round + " " + id);
       this.current = { id: id, game: MICROGAMES[id], api: null };
       this.state = "intro";
       UI.updateHUD(this);
@@ -242,6 +244,7 @@
       this.release();                            // answered without a move: that was the first game too
       const daily = this.mode === "daily";
       this._resolved = true;
+      window.PlayLog && PlayLog.add("result", (win ? "pass" : "miss") + ", using " + Input.mode);
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
@@ -284,6 +287,7 @@
 
     die() {
       this.state = "dead";
+      window.PlayLog && PlayLog.add("over", "after " + this.round);
       this.saveBest();
       UI.sound("dead");
       UI.showGameOver(this);
