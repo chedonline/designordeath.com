@@ -5,7 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Design or Death — a design reflex game</title>
   <script src="js/playlog.js" data-site="designordeath.com"></script>
-  <meta name="description" content="WarioWare for design. Fix the kerning, tap the hierarchy, spot the misalignment — before the timer runs out. Design or death.">
+  <meta name="description" content="Nine quick games for designers. Fix the kerning, match the color, cut it exactly in half, all before the clock runs out. Three misses and you're dead.">
+  <link rel="canonical" href="https://designordeath.com/">
+  <!-- the card a shared link turns into. og.png is 1200 x 630 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Design or Death">
+  <meta property="og:url" content="https://designordeath.com/">
+  <meta property="og:title" content="Design or Death: how good is your eye?">
+  <meta property="og:description" content="One thing is wrong. Can you fix it before the clock runs out? Nine quick games for designers, the same for everyone each day.">
+  <meta property="og:image" content="https://designordeath.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The title Design or Death marked up in red pen, beside a yellow poster where the word modern reads as modem.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-5 -3 110 116%22><rect x=%22-5%22 y=%22-3%22 width=%22110%22 height=%22116%22 fill=%22%23fbfaf7%22/><g fill=%22none%22 stroke=%22%23d8232a%22 stroke-width=%2210%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M31 79C13 71 6 54 9 38 13 17 32 6 52 7 75 8 92 24 91 46 90 63 83 72 70 80M31 79l1 22c12 4 26 4 38 0l0-21M51 86l0 16%22/><path d=%22M34 46l0 5M66 46l0 5%22 stroke-width=%2217%22/></g></svg>">
   <meta name="theme-color" content="#fbfaf7">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -23,14 +35,15 @@
       <span class="t-line" aria-hidden="true">De<span id="title-a" class="t-a">a</span>th<svg class="pen t-arrow" viewBox="0 0 110 50"><path pathLength="1" d="M106 40C70 46 34 36 14 10M30 6L12 7l-2 18"/></svg><span id="title-note" class="hand t-note">up a hair</span></span>
     </h1>
     <div class="home-inner menu">
-      <p class="home-how">One tap or one drag. Be quick.<br>Three misses and you're dead.</p>
+      <p class="home-how">Spot what's wrong. Fix it before time's up.<br>Three misses and you're dead.</p>
       <div class="mode">
         <button id="btn-daily" class="btn btn-primary">Play Daily Death</button>
         <p id="daily-line" class="mode-line"></p>
+        <div id="home-week" class="week hidden" role="group" aria-label="Your last seven days"></div>
       </div>
       <div class="mode">
         <button id="btn-play" class="btn btn-ghost">Play endless</button>
-        <p class="mode-line home-best"><span>Best <span id="home-best">0</span></span><button id="btn-eye" class="link" type="button">See your eye</button></p>
+        <p class="mode-line home-best"><span>Best <span id="home-best">0</span></span><button id="btn-past" class="link" type="button">Past days</button><button id="btn-eye" class="link" type="button">See your eye</button></p>
       </div>
       <p class="pad-only">Controller ready. Press Ⓐ to play.</p>
     </div>
@@ -87,7 +100,7 @@
   <!-- ===================== DAILY RESULT ===================== -->
   <section id="screen-result" class="screen hidden">
     <div class="home-inner sheet result">
-      <p id="result-day" class="result-day"></p>
+      <p class="result-day"><span id="result-day"></span><span id="result-late" class="hand late-note hidden">played late</span></p>
       <div class="sheet-head">
         <h1 id="result-word" class="word">Alive.</h1>
         <p class="grade"><span class="sr">Your eye </span><span class="ringed"><strong id="result-eye" class="hand">0</strong><i id="result-ring"></i></span><span class="hand grade-of">/100</span></p>
@@ -98,10 +111,12 @@
       <button id="btn-next" class="btn btn-primary hidden"></button>
       <button id="btn-share" class="btn btn-primary">Copy result</button>
       <textarea id="share-box" class="share-box hidden" readonly rows="6" aria-label="Your result, ready to copy"></textarea>
+      <div id="result-week" class="week" role="group" aria-label="Your last seven days"></div>
       <p id="result-next" class="mode-line"></p>
       <div class="result-links">
-        <button id="btn-result-eye" class="link" type="button">See your eye</button>
-        <button id="btn-endless" class="link" type="button">Play endless</button>
+        <button id="btn-result-past" class="link" type="button">Past days</button>
+        <button id="btn-result-eye" class="link" type="button">Your eye</button>
+        <button id="btn-endless" class="link" type="button">Endless</button>
         <button id="btn-result-home" class="link" type="button">Home</button>
       </div>
     </div>
@@ -122,6 +137,22 @@
       <div class="result-links"><button id="btn-eye-home" class="link" type="button">Home</button></div>
     </div>
     <footer class="credit"><span>Built by <a href="https://charleslim.net">Charles Lim</a></span></footer>
+  </section>
+
+  <!-- ===================== PAST DAYS ===================== -->
+  <section id="screen-past" class="screen hidden">
+    <div class="home-inner sheet past">
+      <h1 class="word">Past days.</h1>
+      <p id="past-count" class="past-count"></p>
+      <div class="past-week" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+      <div id="past-cal" class="past-cal"></div>
+      <div class="past-pick">
+        <p id="past-day" class="past-day" aria-live="polite"></p>
+        <p id="past-what" class="past-what"></p>
+        <button id="btn-past-go" class="btn btn-primary"></button>
+        <div class="result-links"><button id="btn-past-home" class="link" type="button">Home</button></div>
+      </div>
+    </div>
   </section>
 
   <script src="data/content.js"></script>

@@ -23,7 +23,9 @@
               "pick", "odd", "color-complement", "color-triad", "mix"] },
     { id: "space", name: "Space", about: "Balance, position, proportion",
       games: ["join", "register", "lamp", "balance", "yolk", "butterfly", "bounce", "slice",
-              "align", "center", "straighten", "halve"] }
+              "align", "center", "straighten", "halve"] },
+    { id: "history", name: "History", about: "Styles, painters, buildings",
+      games: ["movement", "painter", "building"] }
   ];
   const skillOf = {};
   SKILLS.forEach(s => s.games.forEach(id => { skillOf[id] = s.id; }));
@@ -131,15 +133,15 @@
     },
 
     // One line about one day: its sharpest and weakest skill.
-    dayLine(day) {
-      const s = Daily.summary(day);
+    dayLine(day, isLate) {
+      const s = Daily.summary(day, isLate), today = day === Daily.today() ? " today" : "";
       if (!s) return "";
       const list = s.results.map((r, i) => ({ id: s.ids[i], score: r[0] }));
       const r = rank(list, ENOUGH);              // the same bar as the Your eye page, so the two agree
       if (r.length < 2) return "";
       const top = r[0], low = r[r.length - 1];
-      return top.score === low.score ? "Dead even across the board today."
-        : "Sharpest today:\u00a0" + top.name.toLowerCase() + ",\u00a0" + top.score + ". Weakest:\u00a0" + low.name.toLowerCase() + ",\u00a0" + low.score + ".";
+      return top.score === low.score ? "Dead even across the board" + today + "."
+        : "Sharpest" + today + ":\u00a0" + top.name.toLowerCase() + ",\u00a0" + top.score + ". Weakest:\u00a0" + low.name.toLowerCase() + ",\u00a0" + low.score + ".";
     }
   };
 
