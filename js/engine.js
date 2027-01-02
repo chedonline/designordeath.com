@@ -71,11 +71,13 @@
     lives: START_LIVES, maxLives: START_LIVES,
     score: 0, combo: 0, round: 0, best: 0,
     rng: Math.random,
+    ahead: null,              // endless: the next game, { id, seed }
     current: null,
     day: 0, games: null,      // Daily Death: which day, and its nine games
     late: false,              // a past day, played after its date
     skill: "", before: null,  // practice: an endless run of one skill, and its score going in
     held: false,              // the first game ever, still waiting for a hand
+    loading: false,           // the picture isn't here yet: no clock until it is
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
 
     init() { this.best = store.get("dod_best_gauntlet", 0); },
@@ -88,7 +90,7 @@
         && !Object.keys(Daily.all()).length && !store.get("dod_eye", null);
     },
     release() {
-      if (!this.held) return;
+      if (!this.held || this.loading) return;
       this.held = false;
       this.met = true;
       store.set("dod_met", 1);
@@ -107,6 +109,7 @@
       this.score = 0; this.combo = 0; this.round = 0;
       this._resolved = false;
       this.rng = Math.random;
+      this.ahead = null;
       if (this.mode === "daily") {
         this.day = day || Daily.today();
         this.late = this.day < Daily.today();
@@ -115,10 +118,26 @@
         const rec = Daily.get(this.day, this.late);
         this.round = rec ? rec.r.length : 0;             // left halfway: carry on from there
       }
+      if (this.mode === "daily") this.preload();
       window.PlayLog && PlayLog.add("start", this.mode);
       UI.showPlay();
       UI.updateHUD(this);
       this.next();
+    },
+
+    // Fetch the pictures in what is left of today's run, so no game has to wait for one.
+    preload() {
+      const day = Daily.today(), rec = Daily.get(day);
+      if (!window.Posters || Daily.isDone(day)) return;
+      Daily.run(day).slice(rec ? rec.r.length : 0).forEach((g) => Posters.preload(g.id, Daily.rng(g)));
+    },
+
+    // Endless: any game but the last one, with its own seed, like a daily game.
+    draw(last) {
+      const ids = (this.skill ? Eye.games(this.skill) : Daily.pool()).filter(x => x !== last);
+      const g = { id: ids[Math.floor(Math.random() * ids.length)], seed: Math.floor(Math.random() * 4294967296) };
+      if (window.Posters) Posters.preload(g.id, Daily.rng(g));
+      return g;
     },
 
     difficulty() {
@@ -163,8 +182,10 @@
         id = g.id;
         this.rng = Daily.rng(g);
       } else {
-        const last = this.current && this.current.id, ids = (this.skill ? Eye.games(this.skill) : Daily.pool()).filter(x => x !== last);
-        id = ids[Math.floor(this.rng() * ids.length)];
+        const g = this.ahead || this.draw(this.current && this.current.id);
+        id = g.id;
+        this.rng = Daily.rng(g);
+        this.ahead = this.draw(id);              // the one after, so its picture is on its way
       }
       window.PlayLog && PlayLog.add("game", this.round + " " + id);
       this.current = { id: id, game: MICROGAMES[id], api: null };
@@ -196,11 +217,14 @@
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
       this._duration = this.current.game.poster ? POSTER_MS(ctx.difficulty) : Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
-      if (this.held) {
-        this._deadline = performance.now() + this._duration;
-        UI.setCountdown(1);
-        UI.setHeld(true);
-      } else this.startTimer(this._duration);
+      this._deadline = performance.now() + this._duration;
+      UI.setCountdown(1);
+      if (this.held) UI.setHeld(true);
+      const api = this.current.api, ready = api && api.ready;
+      const go = () => { this.loading = false; if (!this.held) this.startTimer(this._duration); };
+      this.loading = !!ready;
+      if (ready) ready.then(() => { if (this.state === "playing" && this.current.api === api) go(); });
+      else go();
     },
 
     // The same handlers, except that the first one to do something starts the clock.

@@ -54,4 +54,6 @@
   // Touch / mouse: the one Lock in button commits whatever game is on screen.
   document.getElementById("btn-lock").addEventListener("click", () => { if (Input.handler) Input.confirm(true); });
   UI.showHome(Engine);
+  // Today's pictures, once the page itself is done loading.
+  if (document.readyState === "complete") Engine.preload(); else window.addEventListener("load", () => Engine.preload());
 })();

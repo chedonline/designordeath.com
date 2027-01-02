@@ -25,7 +25,8 @@
     // January 4, 2027: the poster games
     { from: 8, ids: ["typo", "liar", "join", "transplant", "sunset", "lamp", "widow",
                      "register", "balance", "proofread", "impostor", "ghost", "yolk", "weight",
-                     "glass", "butterfly", "hang", "pencils", "bounce", "slice", "pump", "chameleon"] }
+                     "glass", "butterfly", "hang", "pencils", "bounce", "slice", "pump", "chameleon",
+                     "movement", "painter", "building", "colorname"] }
   ];
   // Choice games have no "how close", so the daily asks them harder.
   const HARDER = { pick: 2, odd: 2 };

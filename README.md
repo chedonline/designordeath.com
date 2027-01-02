@@ -29,7 +29,7 @@ Home and the daily result show the last seven days, with one pen stroke under th
 
 ## Your eye
 
-Scores add up to a reading in three skills (type, color, space), a habit when slips keep going one way, and a practice run of the weakest skill. The last five plays of each game count. Daily scores are read from `dod_daily`; endless and practice scores are kept in `dod_eye`. Practice never changes the endless best. A new game needs its id in one skill at the top of `js/eye.js`.
+Scores add up to a reading in four skills (type, color, space, history), a habit when slips keep going one way, and a practice run of the weakest skill. The last five plays of each game count. Daily scores are read from `dod_daily`; endless and practice scores are kept in `dod_eye`. Practice never changes the endless best. A new game needs its id in one skill at the top of `js/eye.js`.
 
 ## Structure
 
@@ -44,7 +44,7 @@ js/microgames.js     MICROGAMES registry — add a game = one entry, no engine c
 js/posters.js        the poster games: full-color posters with one thing wrong
 js/engine.js         Engine state machine (owns the clock + scoring)
 js/daily.js          Daily Death: the day's run, saved results, streak, share text
-js/eye.js            Your eye: three skills read from saved scores, and practice runs
+js/eye.js            Your eye: four skills read from saved scores, and practice runs
 js/ui.js             screens, HUD, command flash, countdown, sound
 js/app.js            boot(): feature check → wire UI → seed home
 data/content.js      DOD_CONTENT — per-microgame content pools
@@ -53,6 +53,10 @@ data/content.js      DOD_CONTENT — per-microgame content pools
 ## Adding a poster game
 
 This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). Handles and sliders (Slice, the color games) wait for every one to be set and let go. No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
+
+Pictures: list a game's files in `art`. They load when a run needs them (`Engine.preload`), a failed one is tried again, and the clock waits until they are in. If the seed decides the picture, that must be the first roll in `make`, so it can be fetched ahead.
+
+Style, Painter, Building and Name it test what you know: `STYLES`, `PAINTERS`, `BUILDINGS` and `COLORS` in `js/posters.js`, with their pictures in `art/hist/`. Use only pictures a museum marks as CC0 or public domain, give a clue the player can see, and never offer two answers that could both be right.
 
 ## Adding any other microgame
 
