@@ -37,7 +37,7 @@ Scores add up to a reading in three skills (type, color, space), a habit when sl
 index.html          6 screens (home / play / over / daily result / your eye / past days) + script order
 css/style.css        the red pen look: paper, ink, one red
 og.png               the picture a shared link shows, 1200 x 630
-art/                 museum objects cut out for Slice (Cleveland Museum of Art Open Access, CC0)
+art/                 museum objects cut out for the poster games (`ART` and `OBJECTS` in `js/posters.js`; Cleveland Museum of Art Open Access, CC0)
 fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
 js/pen.js            the red pen: rings, ticks, hearts and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
