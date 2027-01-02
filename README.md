@@ -47,6 +47,10 @@ data/content.js      DOD_CONTENT — per-microgame content pools
 
 This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). Handles and sliders (Slice, the color games) wait for every one to be set and let go. No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
 
+Pictures: list a game's files in `art`. They load when a run needs them (`Engine.preload`), a failed one is tried again, and the clock waits until they are in. If the seed decides the picture, that must be the first roll in `make`, so it can be fetched ahead.
+
+Style, Painter, Building and Name it test what you know: `STYLES`, `PAINTERS`, `BUILDINGS` and `COLORS` in `js/posters.js`, with their pictures in `art/hist/`. Use only pictures a museum marks as CC0 or public domain, give a clue the player can see, and never offer two answers that could both be right.
+
 ## Adding any other microgame
 
 Add an entry to `MICROGAMES` in `js/microgames.js`:

@@ -6,7 +6,7 @@
     const day = Daily.today(), marks = [96, 88, 100, 74, 91, 52, 83, 97, 79];
     Daily.run(day).forEach((g, i) => Daily.record(day, g.id, marks[i], ""));
   } else if (scene !== "home") {
-    Daily.pool = () => [scene];
+    window.addEventListener("load", () => { Engine.draw = () => ({ id: scene, seed: 7 }); });
   }
   window.addEventListener("load", () => setTimeout(() => {
     if (scene === "result") document.getElementById("btn-daily").click();

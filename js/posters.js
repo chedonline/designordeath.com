@@ -104,10 +104,12 @@ const ART = {
   "bug-spotted": { w: 85.3, h: 52, src: "art/bug-spotted.webp" },
   "bug-long": { w: 117.9, h: 116, src: "art/bug-long.webp" },
   "bug-spider": { w: 80.7, h: 74, src: "art/bug-spider.webp" } };
-const photo = (src) => { const i = new Image(); i.src = src; return i; };
-for (const k in ART) if (ART[k].src) ART[k].img = photo(ART[k].src);
-const loaded = (...imgs) => imgs.filter(i => !i.complete).map(i => i.decode().catch(() => {}));
-const need = (...keys) => () => loaded(...keys.map(k => ART[k].img));
+// Pictures load when a run needs them, not before. One that fails is tried again
+// until it arrives, and the clock waits for it (see ready, in poster()).
+const shelf = {};
+const fetchArt = (src) => shelf[src] || (shelf[src] = new Promise((ok) => {
+  const go = (n) => { const i = new Image(); i.onload = () => { const done = () => ok(i); i.decode ? i.decode().then(done, done) : done(); }; i.onerror = () => setTimeout(go, Math.min(4000, 400 * 2 ** n), n + 1); i.src = src; }; go(0); }));
+const need = (...keys) => () => keys.map(k => ART[k].src);
 // put a piece down with its middle at x, y. paint() sets the color of its body
 const piece = (to, key, x, y, k = 1, turn = "") => {
   const a = ART[key], g = add(to, "g", { transform: "translate(" + x + " " + y + ") " + turn + "scale(" + k + ") translate(" + -a.w / 2 + " " + -a.h / 2 + ")", style: "pointer-events:none" });
@@ -141,7 +143,7 @@ const POSTERS = [
       } };
   } },
 
-{ id: "liar", command: "LIAR!", say: "Make both vases the same color. The backgrounds are lying.", wait: need("vase"),
+{ id: "liar", command: "LIAR!", say: "Make both vases the same color. The backgrounds are lying.", art: need("vase"),
   make(st, rng) {
     const p = choose(rng, [
       { a: "#ff8a1f", b: "#3a2380", c: "#d0688a", way: [0.35, 0.94] }, { a: "#f9d84a", b: "#175c4c", c: "#93a65a", way: [0.9, -0.44] },
@@ -400,7 +402,7 @@ POSTERS.push(
         bg.style.fill = gray(real(l)); body.style.fill = gray(want);
         return { r: Math.abs(d) / 0.045, note: Math.abs(d) < 0.014 ? "gone without a trace" : d < 0 ? "background too dark" : "background too light", key: Math.abs(d) < 0.014 ? "Just as light. In black and white, no flower." : "In black and white, you can still see the flower." }; } }; } },
 
-{ id: "yolk", command: "COIN!", say: "Make both gold coins the same size. The plates will try to fool you.", wait: need("plate", "dish", "coin"),
+{ id: "yolk", command: "COIN!", say: "Make both gold coins the same size. The plates will try to fool you.", art: need("plate", "dish", "coin"),
   make(st, rng) {
     const f = choose(rng, ["#1f6f8b", "#c8402c", "#2f5d3a", "#27306b"]), R = range(rng, 46, 54), flip = rng() < 0.5;
     add(st, "rect", { width: W, height: H, fill: f });
@@ -427,7 +429,7 @@ POSTERS.push(
       finish() { const d = stemAt(w) * s3 / S - 1; if (Math.abs(d) > 0.045) { const g = T[2].cloneNode(true); set(g, { y: ys[2] + 72, opacity: 0.55 }); g.style.animation = "fade .5s"; st.appendChild(g); } w = goal; show();
         return { r: Math.abs(d) / 0.13, note: Math.abs(d) < 0.02 ? "the same stroke" : Math.round(Math.abs(d) * 100) + "% too " + (d < 0 ? "thin" : "thick"), key: Math.abs(d) > 0.045 ? "Yours is the faint line below. Above it, all three match." : "One stroke, three sizes." }; } }; } },
 
-{ id: "glass", command: "GLASS!", say: "Two glass flasks. Mix the color you would see where they overlap.", wait: need("flask", "kuttrolf"),
+{ id: "glass", command: "GLASS!", say: "Two glass flasks. Mix the color you would see where they overlap.", art: need("flask", "kuttrolf"),
   make(st, rng) {
     const [a, b, f] = choose(rng, [["#ffc53d", "#f2789f", "#fdf6e6"], ["#7fd0e8", "#f7d34a", "#fbf7ee"], ["#f59a6b", "#8fb4f0", "#fdf6ec"], ["#b6da6a", "#f59ab8", "#fbf8ea"]]);
     const mul = "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * parseInt(b.slice(i, i + 2), 16) / 255).toString(16).padStart(2, "0")).join(""), goal = toLab(mul);
@@ -444,7 +446,7 @@ POSTERS.push(
       finish() { const off = c.off(); if (off > 0.016) { const g = add(st, "g", { "clip-path": "url(#" + id + "h)" }), n = both(mul); g.appendChild(n.parentNode); st.insertBefore(g, light[0]); g.style.animation = "fade .6s"; }
         return { r: off / 0.05, note: c.slip(), key: off > 0.016 ? "Left is yours. Right is what glass would do." : "Now it is glass." }; } }; } },
 
-{ id: "butterfly", command: "BUGS!", say: "One bug has drifted. Put it back so the left and right match.", wait: need("bug-cicada", "bug-red", "bug-spotted", "bug-long", "bug-spider"),
+{ id: "butterfly", command: "BUGS!", say: "One bug has drifted. Put it back so the left and right match.", art: need("bug-cicada", "bug-red", "bug-spotted", "bug-long", "bug-spider"),
   make(st, rng) {
     const f = choose(rng, ["#f3c8c4", "#f2cf5b", "#a9d3c5", "#f0e4cf"]); add(st, "rect", { width: W, height: H, fill: f });
     const tilt = wild(rng, 7, 15), g = add(st, "g", { transform: "translate(195 258) rotate(" + tilt + ")" });
@@ -481,7 +483,7 @@ POSTERS.push(
         const v = add(st, "line", { x1: m, x2: m, y1: 20, y2: 540, stroke: look[2], "stroke-width": PEN, "stroke-dasharray": "1 8", "stroke-linecap": "round" }); v.style.animation = "fade .6s";
         return { r: Math.abs(miss) / tol, note: px(miss, "too far left", "too far right"), key: Math.abs(miss) > tol / 3 ? "Red is yours. The dotted line is the margin." : "A clean edge, all the way down." }; } }; } },
 
-{ id: "pencils", command: "BOTTLES!", say: "One bottle is in the wrong place. Put it back in color order.", wait: need("scent"),
+{ id: "pencils", command: "BOTTLES!", say: "One bottle is in the wrong place. Put it back in color order.", art: need("scent"),
   make(st, rng) {
     const N = 7, done = [0, 1, 2, 3, 4, 5, 6], h0 = range(rng, 0, 360), dir = either(rng), f = choose(rng, ["#f7ead3", "#23263a", "#d9e6ea"]), dark = f === "#23263a";
     const col = (i) => { const a = (h0 + dir * i * 20) * Math.PI / 180; return toHex([0.7, 0.125 * Math.cos(a), 0.125 * Math.sin(a)]); };
@@ -568,10 +570,9 @@ const OBJECTS = [
     c: [[275.5,1,272.5,0.5,268.5,2,253,11,237.5,22,207,46.5,187.5,67.5,181,79,176,91.5,173.5,101.5,171.5,118,165,141.5,163,146,161,148,159.5,147.5,158.5,148.5,159.5,151,157,154,154,163.5,150,168,151.5,171.5,143.5,187,141,189.5,133.5,190,131,191.5,126.5,200.5,123,201.5,120,205.5,111,210,104.5,211,78,222,75.5,222.5,73.5,221.5,67.5,221.5,62,223.5,55.5,224.5,47,228,42,234,29.5,255.5,25.5,256,22,261,21.5,266.5,22.5,268.5,21,272,24.5,270,25,271.5,22,278,16.5,279.5,13.5,285,13.5,287.5,15.5,290.5,15,294.5,16,296,10.5,308.5,8,317,2,323,1,326.5,1.5,333,3.5,336.5,3.5,340.5,0.5,353,1,356,23,380.5,30,391.5,47,404,58.5,410,65.5,412.5,82.5,422.5,91.5,425,103,424.5,110,425.5,125.5,429.5,131.5,429.5,138.5,426,143,420.5,150,401.5,166,369.5,170,365.5,180.5,349,187,342.5,200,325.5,207,310.5,208.5,309,210,309,212.5,311.5,216,319,211,323.5,199.5,345.5,195.5,360,195.5,365.5,197.5,370,185,383.5,179.5,391,179,393.5,180,396,178,403.5,180,405,188,405,199,400.5,205.5,395,220.5,379.5,224.5,374,229.5,373,236.5,369.5,239.5,367,241,363.5,241.5,346,244.5,340,251.5,332.5,261,328.5,268.5,329.5,276,329,280,326,280,323,277.5,319.5,271,315.5,263.5,314,262.5,313,242,312,232.5,314.5,228.5,316.5,228,308,226.5,305.5,225.5,300.5,226,291,225,287,228.5,280.5,233,276,234,273,239,267,240,262,242.5,258.5,243,254,247,249.5,249.5,235,253,227.5,265,210.5,273.5,202,276.5,194.5,291.5,173.5,311.5,153.5,315.5,152,319.5,141,322.5,119.5,320.5,100,318.5,91,316,85.5,316,82.5,300,44.5,294.5,35.5,283.5,13]] },
   { src: "art/bird.webp", cap: "Bird vessel. Iran, 1100s", f: "#f2d9b8", ink: "#1d2a20", w: 310, h: 420,
     c: [[248,2.5,236.5,0,225.5,0.5,219,2,206,8.5,195.5,17,186,26.5,177,37.5,163,57,144,86,128,106.5,105,127.5,82.5,141,61.5,150.5,40,165.5,28.5,177,23.5,183.5,8.5,207,3,221,1,233.5,1,241.5,0,243.5,0,254,2,259,2,302,3,306,6,310,14.5,313,24.5,311.5,37.5,307,56.5,297,72,302.5,81,307.5,83.5,307.5,92,311,114,315,117,316.5,119,329,119,338,120,340,121,365.5,123.5,369.5,125,390.5,123,391.5,116,389.5,96,381.5,89.5,378,75,375,68,376.5,67,378,67,383,69,387.5,76.5,393.5,86,397.5,97.5,400.5,105,405.5,109.5,407,110.5,408,110,410.5,111.5,413.5,118,416.5,127,418,144,417,159,419,174,419,178.5,416,177.5,411.5,173,407.5,174.5,404,174.5,400,173.5,398.5,164.5,397,158,397,152.5,395,152,388.5,151,386.5,151,378.5,152,377.5,182,381.5,190.5,383.5,198,387.5,196,389.5,195.5,392,205.5,396.5,228,396,247,398.5,257,398.5,259.5,395,258.5,391,252,386.5,254,383.5,254,379.5,252,377.5,235.5,376.5,233.5,374,231.5,350.5,234.5,346,233.5,315,234,302,237.5,299,249,293,261,284.5,269,276.5,274,270,278.5,261.5,282.5,250.5,282,249.5,283,248,284.5,239,284.5,220,280,199,274,186.5,268,169,264,160.5,248.5,116.5,243,88.5,262,80,275,76.5,285,78,300,83,306.5,83,308.5,80.5,308.5,76,309.5,74,306.5,67.5,301,60,293,51,286,45,283.5,36.5,278,32,277,28.5,270.5,18,258,7],[202.5,310,203.5,311,204,319.5,203.5,333.5,204.5,346,207,349,208,355,207.5,372.5,205,373,191.5,369,165.5,365,153,365,152,364,153,355.5,152,342,153,322,155.5,319.5,161,317.5]] }];
-OBJECTS.forEach(o => { o.img = photo(o.src); });
 
 POSTERS.push(
-{ id: "slice", command: "SLICE!", wait: () => loaded(...OBJECTS.map(o => o.img)), say: "Two collectors, one antique. Set the line to cut it exactly in half.",
+{ id: "slice", command: "SLICE!", art: (rng) => [(rng ? choose(rng, OBJECTS) : OBJECTS[0]).src], say: "Two collectors, one antique. Set the line to cut it exactly in half.",
   make(st, rng, done) {
     const o = choose(rng, OBJECTS), k = Math.min(286 / o.w, 392 / o.h), w = o.w * k, h = o.h * k, x0 = 195 - w / 2, y0 = 272 - h / 2, id = "s" + n3++, L = 22, R = 368;
     add(st, "rect", { width: W, height: H, fill: o.f });
@@ -633,7 +634,7 @@ POSTERS.push(
           return { r: 3.2, note: "one pump too many", key: "Pop. Go fast, then slow down." }; }
         const d = s - 1; return { r: Math.abs(d) / 0.075, note: Math.abs(d) < 0.015 ? "the same height" : Math.round(Math.abs(d) * 100) + "% too " + (d < 0 ? "small" : "big"), key: Math.abs(d) < 0.03 ? "That reads as an O." : "The dotted lines are the height of an O." }; } }; } },
 
-{ id: "chameleon", command: "BLEND!", say: "This frog keeps changing color. Tap when it matches the background.", wait: need("frog"),
+{ id: "chameleon", command: "BLEND!", say: "This frog keeps changing color. Tap when it matches the background.", art: need("frog"),
   make(st, rng) {
     const goal = toLab(choose(rng, ["#e58a4e", "#5fa777", "#d9718f", "#5b93c7", "#c7a13a", "#8f7fc9"])), l = Math.hypot(goal[1], goal[2]), way = [-goal[2] / l, goal[1] / l], k = either(rng);
     const bg = toHex(goal); add(st, "rect", { width: W, height: H, fill: bg });
@@ -651,7 +652,93 @@ POSTERS.push(
 
 /* ---- into the engine: input, clock, judging ---- */
 // One gesture each: a tap is the answer, or a drag is, the moment you let go.
-const how = { typo: "drag right to open the gap", join: "drag up or down", transplant: "tap a tail",
+/* What is it? One picture (or one color), four answers, one tap. Then it closes in on the
+   clue and names it. These test what you know, so the clue is always something you can see.
+   Pictures: the Art Institute of Chicago, the Met and the Cleveland Museum of Art, all CC0. */
+// [file, width over height, wall, answer, three wrong answers, what it is, the clue, where the clue is: x, y, how close]
+const STYLES = [
+  ["a16568", 1.0406, "#d9e3d2", "Impressionism", ["Pointillism", "Expressionism", "Realism"], "Claude Monet, Water Lilies, 1906", "Quick, loose dabs. It paints the light, not the details.", 0.78, 0.3, 2.6],
+  ["a27992", 1.4925, "#e9a98f", "Pointillism", ["Impressionism", "Fauvism", "Realism"], "Georges Seurat, La Grande Jatte, 1884", "Up close, it’s all tiny dots. Your eye mixes them.", 0.8, 0.45, 3],
+  ["a111986", 0.745, "#1f4a43", "Art Nouveau", ["Art Deco", "Rococo", "Romanticism"], "Alphonse Mucha, Zodiac, 1896", "Long, curling lines, like vines. Art Deco is straight.", 0.6, 0.45, 2.1],
+  ["c143278", 1.0183, "#e0b62f", "De Stijl", ["Cubism", "Pop Art", "Art Deco"], "Piet Mondrian, Composition, 1927", "Only straight lines, and red, yellow and blue.", 0.18, 0.28, 2],
+  ["a17229", 0.709, "#e4572e", "Expressionism", ["Surrealism", "Cubism", "Romanticism"], "Edvard Munch, The Scream, 1895", "The fear bends the whole world around it.", 0.52, 0.55, 2.3],
+  ["c164630", 1.269, "#c9d3da", "Cubism", ["Surrealism", "De Stijl", "Impressionism"], "Louis Marcoussis, Night Café, about 1923", "Flat, broken pieces, seen from many sides at once.", 0.6, 0.45, 2.1],
+  ["m436105", 1.5314, "#b8c7d6", "Neoclassicism", ["Romanticism", "Rococo", "Impressionism"], "Jacques Louis David, The Death of Socrates, 1787", "Posed like a Roman carving, with crisp edges.", 0.62, 0.45, 2.3],
+  ["c122351", 1.3459, "#20324a", "Romanticism", ["Neoclassicism", "Rococo", "Cubism"], "J. M. W. Turner, The Burning of the Houses of Lords and Commons, 1835", "Nature at its wildest, to make you feel small.", 0.5, 0.5, 2],
+  ["m437397", 0.829, "#8b2f2a", "Baroque", ["Renaissance", "Rococo", "Impressionism"], "Rembrandt, Self-Portrait, 1660", "One warm light, coming out of deep shadow.", 0.5, 0.38, 2.2],
+  ["a24645", 1.4577, "#c8402f", "Ukiyo-e", ["Art Nouveau", "Impressionism", "Art Deco"], "Hokusai, The Great Wave, about 1831", "Flat color and clean outlines, printed from carved wood.", 0.4, 0.35, 2.3],
+  ["a80526", 0.998, "#3d5a80", "Renaissance", ["Baroque", "Rococo", "Romanticism"], "Sandro Botticelli, Virgin and Child, 1485 to 1495", "Perfect balance, and even light on everyone.", 0.5, 0.42, 1.9, true]];
+const PAINTERS = [
+  ["m436535", 1.2837, "#23365e", "Vincent van Gogh", ["Claude Monet", "Paul Cézanne", "Edvard Munch"], "Wheat Field with Cypresses, 1889", "Thick paint, pushed into swirls.", 0.35, 0.25, 2.3],
+  ["m437881", 0.889, "#e3c46a", "Johannes Vermeer", ["Rembrandt", "Frans Hals", "Caravaggio"], "Young Woman with a Water Pitcher, about 1662", "A quiet room, lit from a window on the left.", 0.25, 0.3, 2],
+  ["a64818", 1.692, "#3f6b57", "Claude Monet", ["Edgar Degas", "Georges Seurat", "Vincent van Gogh"], "Stacks of Wheat, 1890 to 1891", "The same haystacks, painted again as the light changed.", 0.78, 0.5, 2.4],
+  ["a61603", 1.996, "#d99aa5", "Edgar Degas", ["Auguste Renoir", "Claude Monet", "Édouard Manet"], "Ballet at the Paris Opéra, 1877", "Dancers, seen from an odd seat in the house.", 0.6, 0.5, 2.3],
+  ["a14655", 0.806, "#f0c9a8", "Auguste Renoir", ["Edgar Degas", "Claude Monet", "Paul Gauguin"], "Two Sisters, 1881", "Soft, rosy skin and feathery brushwork.", 0.5, 0.45, 2.2],
+  ["a111436", 1.2531, "#c65a2e", "Paul Cézanne", ["Claude Monet", "Auguste Renoir", "Édouard Manet"], "The Basket of Apples, about 1893", "The table edges don’t meet. That was on purpose.", 0.3, 0.72, 2],
+  ["a27943", 1.3405, "#f2b632", "Paul Gauguin", ["Vincent van Gogh", "Claude Monet", "Paul Cézanne"], "Day of the God, 1894", "Tahiti, in flat and dreamlike color.", 0.5, 0.75, 2],
+  ["a61128", 1.1455, "#9fc4b4", "Toulouse-Lautrec", ["Edgar Degas", "Auguste Renoir", "Paul Gauguin"], "At the Moulin Rouge, 1892 to 1895", "Paris at night, with a face lit green from below.", 0.88, 0.45, 2.6],
+  ["m436575", 0.889, "#d8cfae", "El Greco", ["Francisco Goya", "J. M. W. Turner", "Rembrandt"], "View of Toledo, about 1600", "An electric sky, and a city stretched thin.", 0.65, 0.32, 2.1]];
+const BUILDINGS = [
+  ["c156101", 1.506, "#c9573b", "Gothic", ["Romanesque", "Baroque", "Neoclassical"], "Notre-Dame, Paris", "Flying buttresses: stone arms that hold up thin walls.", 0.72, 0.5, 2.6],
+  ["m266351", 1.224, "#2f5d62", "Romanesque", ["Gothic", "Baroque", "Ancient Greek"], "Church door, Aubeterre, France", "Round arches in thick walls. Gothic arches are pointed.", 0.5, 0.35, 1.7],
+  ["c160783", 1.3755, "#e2a23b", "Moorish", ["Mughal", "Gothic", "Byzantine"], "The Alhambra, Granada, Spain", "Thin columns, under walls carved like lace.", 0.45, 0.3, 2.2],
+  ["c439491", 1.4388, "#3c6ea5", "Ancient Greek", ["Ancient Roman", "Neoclassical", "Renaissance"], "The Parthenon, Athens", "Plain column tops, straight beams and no arches.", 0.5, 0.3, 2.3],
+  ["m269024", 0.842, "#d9a5a0", "Ancient Roman", ["Ancient Greek", "Romanesque", "Renaissance"], "The Colosseum, Rome", "Arches, stacked on arches. The Greeks built with beams.", 0.5, 0.55, 2],
+  ["c156606", 1.4881, "#d8b25c", "Ancient Egyptian", ["Ancient Greek", "Mesopotamian", "Khmer"], "Temple of Ramesses II, Abu Simbel", "Giant seated kings, carved right out of the cliff.", 0.2, 0.45, 2.3],
+  ["m268854", 1.2755, "#7c9a8e", "Neoclassical", ["Gothic", "Romanesque", "Byzantine"], "The Panthéon, Paris, 1790", "A Roman temple front, built in the 1700s.", 0.48, 0.6, 2],
+  ["c384219", 0.775, "#e27d4f", "Dravidian", ["Khmer", "Mughal", "Ancient Egyptian"], "Minakshi Temple gate, Madurai, India", "A tall gate tower, covered in carved figures.", 0.52, 0.4, 2.2],
+  ["m286880", 0.7749, "#a9bf8a", "Khmer", ["Dravidian", "Mughal", "Moorish"], "Angkor Wat, Cambodia", "Towers shaped like lotus buds.", 0.6, 0.2, 2],
+  ["c155857", 0.771, "#8a6aa8", "Second Empire", ["Gothic", "Romanesque", "Art Deco"], "The Louvre, Paris, 1850s", "A tall, curved roof, piled with sculpture.", 0.5, 0.18, 2]];
+// hex values: the first list on Wikipedia's page for each color, or the CSS color of that name
+const HEX = { Chartreuse: "#dfff00", Turquoise: "#40e0d0", Emerald: "#50c878", Olive: "#808000", Teal: "#008080", Celadon: "#ace1af", Cerulean: "#007ba7", Navy: "#000080", Periwinkle: "#ccccff", Indigo: "#4b0082", Vermilion: "#e34234", Burgundy: "#800020", Salmon: "#fa8072", Plum: "#8e4585", Ochre: "#cc7722", Mustard: "#ffdb58", Umber: "#635147", Apricot: "#fbceb1", Magenta: "#ff00ff", Amber: "#ffbf00" };
+const COLORS = [["Chartreuse", "Turquoise", "Emerald", "Olive", "Named after a French liqueur made by monks."], ["Emerald", "Chartreuse", "Teal", "Celadon", "Named after the gem."],
+  ["Turquoise", "Teal", "Cerulean", "Emerald", "Named after the stone. The word means “Turkish”."], ["Teal", "Turquoise", "Navy", "Olive", "Named after a duck with a stripe of it by the eye."],
+  ["Periwinkle", "Plum", "Cerulean", "Indigo", "Named after a small wildflower."], ["Vermilion", "Burgundy", "Salmon", "Magenta", "First made from a ground-up mineral, cinnabar."],
+  ["Burgundy", "Vermilion", "Umber", "Plum", "Named after the French wine."], ["Ochre", "Mustard", "Umber", "Salmon", "Earth, with rust in it. Cave painters used it."],
+  ["Salmon", "Apricot", "Vermilion", "Magenta", "Named after the fish."], ["Plum", "Indigo", "Burgundy", "Periwinkle", "Named after the fruit."],
+  ["Cerulean", "Navy", "Turquoise", "Periwinkle", "From the Latin for “sky”."], ["Celadon", "Emerald", "Chartreuse", "Olive", "Also the name of a glaze on old Chinese pots."],
+  ["Indigo", "Navy", "Plum", "Cerulean", "Named after a dye that came from India."], ["Mustard", "Ochre", "Chartreuse", "Apricot", "Named after the seed you put on a hot dog."]];
+
+// four answer tiles, two by two. after(i) is how tile i looks once the answer is in
+const RED = "#d8232a", TW = 179, TH = 68, place = (i) => [12 + (i % 2) * 187, 400 + (i >> 1) * 76];
+function tiles(st, names, right) {
+  const T = names.map((n, i) => { const [x, y] = place(i), g = add(st, "g", { "data-pick": i, style: "cursor:pointer" });
+    const box = add(g, "rect", { x, y, width: TW, height: TH, fill: PAPER }), t = add(g, "text", { x: x + TW / 2, y: y + TH / 2 + 6.5, "text-anchor": "middle", "font-family": "Archivo", "font-weight": 650, "font-size": 19, fill: INK }, n); return { g, box, t }; });
+  const ring = (i, col) => { const [x, y] = place(i); return add(st, "rect", { x: x + 2.5, y: y + 2.5, width: TW - 5, height: TH - 5, fill: "none", stroke: col, "stroke-width": 5, "pointer-events": "none" }); };
+  let cur = -1, mark; const pick = (i) => { cur = i; if (mark) mark.remove(); mark = ring(i, INK); };
+  return { T, ring, get cur() { return cur; }, clear() { if (mark) mark.remove(); },
+    hand: { pick, tap: true, ready: () => cur >= 0, solve() { pick(right); }, move() {}, step(d, dx, dy) { pick(cur < 0 ? 0 : cur ^ (dx ? 1 : 2)); } } };
+}
+let uidK = 0;
+const hist = (file) => "art/hist/" + file + ".webp";
+function quiz(id, command, say, list) {
+  POSTERS.push({ id, command, say, art: (rng) => [hist(choose(rng, list)[0])], make(st, rng) {
+    const [file, ar, wall, name, wrong, what, clue, cx, cy, near, round] = choose(rng, list), names = shuffle(rng, [name, ...wrong]), right = names.indexOf(name);
+    add(st, "rect", { width: W, height: H, fill: wall });
+    const w = Math.min(350, 350 * ar), h = w / ar, x = 195 - w / 2, y = 200 - h / 2, cid = "kn" + ++uidK, clip = add(st, "clipPath", { id: cid });
+    if (round) add(clip, "circle", { cx: 195, cy: 200, r: w / 2 * 0.955 }); else add(clip, "rect", { x, y, width: w, height: h });
+    const pic = add(add(st, "g", { "clip-path": "url(#" + cid + ")" }), "image", { href: hist(file), x, y, width: w, height: h });
+    const q = tiles(st, names, right);
+    return { ...q.hand, finish() { const ok = q.cur === right; q.clear();
+      q.T.forEach((t, i) => { if (i === right) { set(t.box, { fill: INK }); set(t.t, { fill: PAPER }); } else if (i === q.cur) { set(t.box, { fill: RED }); set(t.t, { fill: PAPER }); } else t.g.style.opacity = 0.45; });
+      // close in on the clue, without showing past the edge of the picture
+      const s = near, tx = clamp(195 - s * (x + cx * w), x + w - s * (x + w), x - s * x), ty = clamp(200 - s * (y + cy * h), y + h - s * (y + h), y - s * y);
+      pic.style.transition = "transform 1.1s cubic-bezier(.3,.7,.2,1) .15s"; pic.getBoundingClientRect(); pic.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + s + ")";
+      return { r: ok ? 0 : 3, note: what, key: name + ". " + clue }; } }; } });
+}
+quiz("movement", "STYLE!", "Which style is this?", STYLES);
+quiz("painter", "PAINTER!", "Who painted this?", PAINTERS);
+quiz("building", "BUILDING!", "Which building style is this?", BUILDINGS);
+POSTERS.push({ id: "colorname", command: "NAME IT!", say: "What is this color called?", make(st, rng) {
+  const [name, a, b, c, fact] = choose(rng, COLORS), names = shuffle(rng, [name, a, b, c]), right = names.indexOf(name);
+  add(st, "rect", { width: W, height: H, fill: HEX[name] }); const q = tiles(st, names, right);
+  return { ...q.hand, finish() { const ok = q.cur === right; q.clear();
+    // every name turns into its own color
+    q.T.forEach((t, i) => { const h = HEX[names[i]]; t.box.style.transition = "fill .5s"; t.box.getBoundingClientRect(); t.box.style.fill = h; set(t.t, { fill: toLab(h)[0] > 0.62 ? INK : PAPER }); });
+    const dark = toLab(HEX[name])[0] <= 0.62; q.ring(right, dark ? PAPER : INK); if (!ok) q.ring(q.cur, RED);
+    return { r: ok ? 0 : 3, note: ok ? "you know your " + name.toLowerCase() : "that was " + name.toLowerCase(), key: name + ". " + fact }; } }; } });
+
+const how = { movement: "tap an answer", painter: "tap an answer", building: "tap an answer", colorname: "tap an answer", typo: "drag right to open the gap", join: "drag up or down", transplant: "tap a tail",
   lamp: "drag the lamp", widow: "drag sideways to change the width", register: "drag the pink, the blue moves the other way", balance: "drag the string along the bar",
   proofread: "tap the word", impostor: "tap the letter", yolk: "drag up to grow it, down to shrink it", weight: "drag sideways: thinner, thicker",
   butterfly: "drag the circled bug", hang: "drag the first line", pencils: "drag it to its place", bounce: "drag the bright ball",
@@ -698,9 +785,16 @@ function poster(game) {
       }
 
       // type is measured to the pixel, so the poster waits for its fonts
-      const begin = () => { if (gone || live) return; live = game.make(art, ctx.rng, finish); poster.live = live; if (live.knobs) panel(); };
-      const needs = FONTS.filter(f => !document.fonts.check(f)).map(f => document.fonts.load(f)); if (game.wait) needs.push(...game.wait());
-      if (needs.length) Promise.all(needs).then(begin, begin); else begin();
+      // and for its pictures. ready tells the engine that the clock can start
+      let open; const ready = new Promise(ok => { open = ok; }), ask = hint.textContent;
+      const late = setTimeout(() => { if (!live) { box.classList.add("po-late"); hint.textContent = "Getting the picture…"; } }, 700);
+      const begin = () => { if (gone || live) return; clearTimeout(late); if (box.classList.contains("po-late")) { box.classList.remove("po-late"); hint.textContent = ask; }
+        live = game.make(art, rng, finish); poster.live = live; if (live.knobs) panel(); open(); };
+      // the first roll picks the picture, so roll it ahead and hand the same number back
+      let first = null; const rng = () => { if (first === null) return ctx.rng(); const v = first; first = null; return v; };
+      const needs = FONTS.filter(f => !document.fonts.check(f)).map(f => document.fonts.load(f).catch(() => {}));
+      if (game.art) { first = ctx.rng(); const v = first; needs.push(...game.art(() => v).map(fetchArt)); }
+      if (needs.length) Promise.all(needs).then(begin); else begin();
 
       const go = (dx, dy, f) => { if (!live || settled || (!dx && !dy)) return; touched = true; live.move(dx, dy, f); };
       const where = (e) => { const r = art.getBoundingClientRect(), k = W / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
@@ -739,12 +833,14 @@ function poster(game) {
       ctx.controls({
         nudge(dx, dy, f) { if (live && live.knobs) { const K = live.knobs, last = K.length - 1; if (dx) slide(0, K[0].at() + dx / 300); if (dy) slide(last, K[last].at() - dy / 300); return; } if (!live || live.tap || live.step) return; if (live.two && f && !f.kx && !f.ky) { if (!settled) { touched = true; live.two(dx, dy); } } else go(dx, dy); },
         nudge2: game.id === "slice" ? (dx, dy) => { if (live && !settled) { touched = true; live.move2(dx, dy); } } : undefined,
-        step(dx, dy) { if (live && !settled && (live.tap || live.step)) { touched = true; (live.step || live.move)(dx || dy); } },
+        step(dx, dy) { if (live && !settled && (live.tap || live.step)) { touched = true; (live.step || live.move)(dx || dy, dx, dy); } },
         confirm() { if (live && live.press) press_(); else finish(); }
       });
-      return { timeUp() { if (touched) finish(); }, destroy() { gone = true; clearTimeout(rest); poster.live = null; } };
+      return { ready, timeUp() { if (touched) finish(); }, destroy() { gone = true; clearTimeout(rest); clearTimeout(late); poster.live = null; } };
     } };
 }
 POSTERS.forEach(g => { window.MICROGAMES[g.id] = poster(g); });
-window.Posters = { list: POSTERS, live: () => poster.live };
+// get a game's pictures early. rng is a fresh copy of the one it will be played with
+const preload = (id, rng) => { const g = POSTERS.find(g => g.id === id); if (g && g.art) g.art(rng).forEach(fetchArt); };
+window.Posters = { list: POSTERS, live: () => poster.live, preload };
 })();

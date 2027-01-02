@@ -19,7 +19,7 @@
       games: ["typo", "transplant", "widow", "impostor", "weight", "hang", "proofread", "pump",
               "kern", "lead"] },
     { id: "color", name: "Color", about: "Matching, mixing, contrast",
-      games: ["liar", "sunset", "ghost", "glass", "pencils", "chameleon",
+      games: ["liar", "sunset", "ghost", "glass", "pencils", "chameleon", "colorname",
               "pick", "odd", "color-complement", "color-triad", "mix"] },
     { id: "space", name: "Space", about: "Balance, position, proportion",
       games: ["join", "register", "lamp", "balance", "yolk", "butterfly", "bounce", "slice",

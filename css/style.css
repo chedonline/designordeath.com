@@ -215,7 +215,7 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 .verdict { display: flex; align-items: center; gap: 14px; visibility: hidden; }
 .verdict b { position: relative; font: 400 64px/0.8 "Reenie Beanie", "Segoe Print", cursive; color: var(--accent); padding: 6px 12px 4px; transform: rotate(-4deg); }
 .verdict b .pen { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); }
-.verdict strong { font: 400 36px/0.9 "Reenie Beanie", "Segoe Print", cursive; color: var(--accent); }
+.verdict strong { white-space: nowrap; font: 400 36px/0.9 "Reenie Beanie", "Segoe Print", cursive; color: var(--accent); }
 .verdict span { font-size: 14px; color: var(--muted); }
 .judged .verdict { visibility: visible; }
 .judged .lock, .judged .mg-hint:not(.mg-teach) { visibility: hidden !important; }
@@ -542,3 +542,16 @@ body[data-input="pointer"][data-bound="1"] .lock { visibility: visible; }
 @keyframes write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes grow { from { transform: scaleY(0); } }
 @keyframes fade { from { opacity: 0; } }
+/* a phone held sideways: the poster takes the full height, the words, sliders and score sit beside it */
+@media (min-aspect-ratio: 5/4) and (max-height: 520px) {
+  #screen-play:has(.po) { --pw: calc((100dvh - 84px - env(safe-area-inset-bottom)) * 390 / 560); position: relative; }
+  .po { display: grid; grid-template: auto auto 1fr / var(--pw) minmax(0, 320px); column-gap: 24px; justify-content: center; }
+  .po .po-art { grid-area: 1 / 1 / 4 / 2; width: 100%; }
+  .po-say { grid-area: 1 / 2; padding: 0 0 8px; min-height: 0; }
+  .po-how { grid-area: 2 / 2; height: auto; padding: 0; text-align: left; }
+  .po-knobs { grid-area: 2 / 2; width: 100%; margin: 6px 0 0; }
+  .po-knob { padding: 0; }
+  #screen-play:has(.po) .dock { position: absolute; margin: 0; min-height: 0; width: 320px; left: calc(50% + (var(--pw) + 24px - 320px) / 2); bottom: calc(12px + env(safe-area-inset-bottom)); }
+  #screen-play:has(.po) .verdict { justify-content: flex-start; flex-wrap: wrap; row-gap: 2px; }
+  #screen-play:has(.po) .verdict span { flex-basis: 100%; }
+}
