@@ -175,7 +175,7 @@ body[data-pad="1"] .pad-only { display: block; }
 .held-note .pen { position: absolute; left: 0; top: 2px; width: 26px; height: 30px; }
 .held .held-note { display: block; }
 .held .pips { display: none; }
-.held .mg-hint, .held .po-how { font-weight: 680; }
+.held .po-how, .held .mg-hint { font-size: 16px; font-weight: 680; }
 .pip { position: relative; width: 11px; height: 11px; border: 1.5px solid var(--line); }
 .pip[data-now] { border-color: var(--ink); }
 .pip[data-tier] { border-color: var(--ink); background: var(--ink); }
