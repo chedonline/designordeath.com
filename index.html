@@ -42,10 +42,12 @@
 
   <!-- ===================== PLAY ===================== -->
   <section id="screen-play" class="screen hidden">
+    <div class="countdown"><div id="bar" class="bar"></div></div>
     <header class="hud">
       <div class="hud-left">
         <button id="btn-quit" class="quit" type="button" aria-label="Leave this run">×</button>
         <div id="hearts" class="hearts"></div>
+        <p class="hand held-note"><svg class="pen" viewBox="0 0 30 34" aria-hidden="true"><path pathLength="1" d="M27 31C14 30 8 20 10 4M3 12L10 3l8 7"/></svg>take your time,<br>the clock waits</p>
       </div>
       <div class="hud-right">
         <span id="combo" class="combo"></span>
@@ -63,7 +65,6 @@
       <button id="btn-lock" class="btn btn-primary lock" type="button">Lock in</button>
       <p id="verdict" class="verdict" aria-live="polite"></p>
     </div>
-    <div class="countdown"><div id="bar" class="bar"></div></div>
   </section>
 
   <!-- ===================== GAME OVER ===================== -->
