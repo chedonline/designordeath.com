@@ -447,15 +447,15 @@ POSTERS.push(
 { id: "butterfly", command: "BUGS!", say: "One bug has drifted. Put it back so the left and right match.", wait: need("bug-cicada", "bug-red", "bug-spotted", "bug-long", "bug-spider"),
   make(st, rng) {
     const f = choose(rng, ["#f3c8c4", "#f2cf5b", "#a9d3c5", "#f0e4cf"]); add(st, "rect", { width: W, height: H, fill: f });
-    const tilt = wild(rng, 7, 15), g = add(st, "g", { transform: "translate(195 268) rotate(" + tilt + ")" });
+    const tilt = wild(rng, 7, 15), g = add(st, "g", { transform: "translate(195 258) rotate(" + tilt + ")" });
     piece(g, "bug-cicada", 0, 0, 1.12, "rotate(13) ");
-    const S = [{ k: "bug-spotted", x: range(rng, 84, 108), y: range(rng, -150, -130) }, { k: "bug-red", x: range(rng, 38, 48), y: range(rng, -206, -192) }, { k: "bug-long", x: range(rng, 92, 106), y: range(rng, 104, 124) }, { k: "bug-spider", x: range(rng, 46, 56), y: range(rng, 196, 208) }];
+    const S = [{ k: "bug-spotted", x: range(rng, 84, 108), y: range(rng, -150, -130) }, { k: "bug-red", x: range(rng, 38, 48), y: range(rng, -206, -192) }, { k: "bug-long", x: range(rng, 92, 106), y: range(rng, 96, 112) }, { k: "bug-spider", x: range(rng, 46, 56), y: range(rng, 184, 196) }];
     const k = Math.floor(rng() * 4), side = either(rng), s = S[k], home = [s.x * side, s.y]; let d, at;
     const bug = (o, q) => piece(g, o.k, o.x * q, o.y, 1, q < 0 ? "scale(-1 1) " : "").g;
     S.forEach((o, i) => [-1, 1].forEach(q => { if (i !== k || q !== side) bug(o, q); }));
     // never off the sheet, over the middle, or on top of another bug
     for (let t = 0; t < 400; t++) { const a = rng() * 6.2832; d = [Math.cos(a) * 44, Math.sin(a) * 44]; at = [home[0] + d[0], home[1] + d[1]];
-      if (at[0] * side > 36 && at[0] * side < 128 && Math.abs(at[1]) < 222 && S.every((o, i) => i === k || Math.hypot(o.x - at[0] * side, o.y - at[1]) > 66)) break; }
+      if (at[0] * side > 36 && at[0] * side < 128 && at[1] > -216 && at[1] < 205 && S.every((o, i) => i === k || Math.hypot(o.x - at[0] * side, o.y - at[1]) > 66)) break; }
     const mine = add(g, "g", { style: "cursor:grab" }), R = Math.max(ART[s.k].w, ART[s.k].h) / 2 + 3; mine.appendChild(bug(s, side)); const ring = add(mine, "circle", { cx: home[0], cy: home[1], r: R, fill: "none", stroke: INK, "stroke-width": PEN });
     const show = () => set(mine, { transform: "translate(" + d + ")" }); show();
     label(st, "Studies of insects. Netherlands, about 1700", f);
