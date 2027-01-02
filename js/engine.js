@@ -50,9 +50,11 @@
   // Cozy, not frantic (Charles, 2026-11-28): the clock is a long backstop, not the
   // game. You take your time, and you LOCK IN when you are sure.
   const BASE_MS = 30000, STEP_MS = 0, FLOOR_MS = 30000;  // countdown per round
+  // The poster games are one quick gesture ("you got to be fast", Charles, 2026-12-30).
+  const POSTER_MS = (d) => Math.max(8000, 14000 - d * 2000);
   const INTRO_MS = 700;                                  // command flash
   // Time to read the verdict. Longer when there is a slip to look at beside the answer.
-  const RESOLVE_MS = { gauntlet: [1000, 1800], daily: [1700, 2600] };
+  const RESOLVE_MS = { gauntlet: [1500, 2200], daily: [1800, 2600] };
   const SPEED_MAX = 50, COMBO_BONUS = 10, BASE_POINTS = 100;
 
   // Eye score out of 100. r = how far off, as a share of what the game allows:
@@ -69,9 +71,11 @@
     lives: START_LIVES, maxLives: START_LIVES,
     score: 0, combo: 0, round: 0, best: 0,
     rng: Math.random,
+    ahead: null,              // endless: the next game, { id, seed }
     current: null,
     day: 0, games: null,      // Daily Death: which day, and its nine games
     held: false,              // the first game ever, still waiting for a hand
+    loading: false,           // the picture isn't here yet: no clock until it is
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
 
     init() { this.best = store.get("dod_best_gauntlet", 0); },
@@ -83,7 +87,7 @@
       return !this.met && !store.get("dod_met", 0) && !this.best && !Object.keys(store.get("dod_daily", null) || {}).length;
     },
     release() {
-      if (!this.held) return;
+      if (!this.held || this.loading) return;
       this.held = false;
       this.met = true;
       store.set("dod_met", 1);
@@ -97,6 +101,7 @@
       this.score = 0; this.combo = 0; this.round = 0;
       this._resolved = false;
       this.rng = Math.random;
+      this.ahead = null;
       if (this.mode === "daily") {
         this.day = Daily.today();
         if (Daily.isDone(this.day)) { UI.showResult(this.day); return; }
@@ -104,10 +109,26 @@
         const rec = Daily.get(this.day);
         this.round = rec ? rec.r.length : 0;             // left halfway: carry on from there
       }
+      if (this.mode === "daily") this.preload();
       window.PlayLog && PlayLog.add("start", this.mode);
       UI.showPlay();
       UI.updateHUD(this);
       this.next();
+    },
+
+    // Fetch the pictures in what is left of today's run, so no game has to wait for one.
+    preload() {
+      const day = Daily.today(), rec = Daily.get(day);
+      if (!window.Posters || Daily.isDone(day)) return;
+      Daily.run(day).slice(rec ? rec.r.length : 0).forEach((g) => Posters.preload(g.id, Daily.rng(g)));
+    },
+
+    // Endless: any game but the last one, with its own seed, like a daily game.
+    draw(last) {
+      const ids = Daily.pool().filter(x => x !== last);
+      const g = { id: ids[Math.floor(Math.random() * ids.length)], seed: Math.floor(Math.random() * 4294967296) };
+      if (window.Posters) Posters.preload(g.id, Daily.rng(g));
+      return g;
     },
 
     difficulty() {
@@ -152,8 +173,10 @@
         id = g.id;
         this.rng = Daily.rng(g);
       } else {
-        const ids = Object.keys(MICROGAMES);
-        id = ids[Math.floor(this.rng() * ids.length)];
+        const g = this.ahead || this.draw(this.current && this.current.id);
+        id = g.id;
+        this.rng = Daily.rng(g);
+        this.ahead = this.draw(id);              // the one after, so its picture is on its way
       }
       window.PlayLog && PlayLog.add("game", this.round + " " + id);
       this.current = { id: id, game: MICROGAMES[id], api: null };
@@ -177,18 +200,22 @@
         input: Input.mode,                       // pointer | pad | keys (for hint wording)
         twin: Input.twin,                        // a two-stick pad is plugged in
         controls: (h) => Input.bind(this.held ? this.waking(h) : h),   // controller / keyboard handlers
-        judge: (r, note) => this.onResult(eyeScore(r), note),
+        // after: ms the game plays its answer out before the score shows. It counts at once.
+        judge: (r, note, after) => this.onResult(eyeScore(r), note, after),
         score: (n, note) => this.onResult(n, note),
         win: () => this.onResult(100),
         lose: () => this.onResult(0)
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
-      this._duration = Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
-      if (this.held) {
-        this._deadline = performance.now() + this._duration;
-        UI.setCountdown(1);
-        UI.setHeld(true);
-      } else this.startTimer(this._duration);
+      this._duration = this.current.game.poster ? POSTER_MS(ctx.difficulty) : Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
+      this._deadline = performance.now() + this._duration;
+      UI.setCountdown(1);
+      if (this.held) UI.setHeld(true);
+      const api = this.current.api, ready = api && api.ready;
+      const go = () => { this.loading = false; if (!this.held) this.startTimer(this._duration); };
+      this.loading = !!ready;
+      if (ready) ready.then(() => { if (this.state === "playing" && this.current.api === api) go(); });
+      else go();
     },
 
     // The same handlers, except that the first one to do something starts the clock.
@@ -230,19 +257,25 @@
       this._raf = null;
     },
 
-    onResult(eye, note) {
+    onResult(eye, note, after) {
       if (this._resolved || this.state !== "playing") return;
       this.release();                            // answered without a move: that was the first game too
-      const daily = this.mode === "daily", win = eye >= Daily.PASS, tier = Daily.tier(eye);
+      const daily = this.mode === "daily";
       this._resolved = true;
-      window.PlayLog && PlayLog.add("result", (win ? "pass" : "miss") + ", using " + Input.mode);
+      window.PlayLog && PlayLog.add("result", (eye >= Daily.PASS ? "pass" : "miss") + ", using " + Input.mode);
       const fracLeft = Math.max(0, (this._deadline - performance.now()) / this._duration);
       this.stopTimer();
       this.state = "resolving";
       Input.clear();
-      Input.rumble(win ? "win" : !daily && this.lives <= 1 ? "dead" : tier === "close" ? "close" : "lose");
 
       if (daily) Daily.record(this.day, this.current.id, eye, note);
+      if (after) this._wait = setTimeout(() => this.reveal(eye, note, fracLeft), after);
+      else this.reveal(eye, note, fracLeft);
+    },
+
+    reveal(eye, note, fracLeft) {
+      const daily = this.mode === "daily", win = eye >= Daily.PASS, tier = Daily.tier(eye);
+      Input.rumble(win ? "win" : !daily && this.lives <= 1 ? "dead" : tier === "close" ? "close" : "lose");
       UI.showVerdict(eye, note);
 
       if (win) {

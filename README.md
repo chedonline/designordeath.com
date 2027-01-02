@@ -2,7 +2,7 @@
 
 **WarioWare for design** — rapid-fire microgames, each testing one design instinct in ~5 seconds, at escalating speed. Miss three and you're dead.
 
-The look: black type on paper, marked up in red pen. Each miss draws another part of the skull. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
+The look: black type on paper, marked up in red pen. Three hearts of health, one lost per miss; the skull is kept for the end of a run. No build, no server, no dependencies — pure HTML/CSS/vanilla JS (house Variant A).
 
 ## Run it
 
@@ -26,9 +26,11 @@ Daily results live in localStorage (`dod_daily`), saved after each game, so leav
 ```
 index.html          3 screens (home / play / over) + script order
 css/style.css        the red pen look: paper, ink, one red
-fonts/               Archivo and Reenie Beanie, self-hosted (OFL)
-js/pen.js            the red pen: rings, ticks, crosses and the skull
+art/                 museum objects cut out for the poster games (`ART` and `OBJECTS` in `js/posters.js`; Cleveland Museum of Art Open Access, CC0)
+fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
+js/pen.js            the red pen: rings, ticks, hearts and the skulls, all one line width
 js/microgames.js     MICROGAMES registry — add a game = one entry, no engine change
+js/posters.js        the poster games: full-color posters with one thing wrong
 js/engine.js         Engine state machine (owns the clock + scoring)
 js/daily.js          Daily Death: the day's run, saved results, streak, share text
 js/ui.js             screens, HUD, command flash, countdown, sound
@@ -36,7 +38,15 @@ js/app.js            boot(): feature check → wire UI → seed home
 data/content.js      DOD_CONTENT — per-microgame content pools
 ```
 
-## Adding a microgame
+## Adding a poster game
+
+This is the shape new games take. Every one is a single quick gesture: one tap, one drag where letting go is the answer, or a few quick taps (Pump). Handles and sliders (Slice, the color games) wait for every one to be set and let go. No Lock in button, and a short clock (`POSTER_MS` in `js/engine.js`). Append to `POSTERS` in `js/posters.js` (the comment at the top explains `make`), give it a hint in `how`, and add its id to a new row of `POOLS` in `js/daily.js`.
+
+Pictures: list a game's files in `art`. They load when a run needs them (`Engine.preload`), a failed one is tried again, and the clock waits until they are in. If the seed decides the picture, that must be the first roll in `make`, so it can be fetched ahead.
+
+Style, Painter, Building and Name it test what you know: `STYLES`, `PAINTERS`, `BUILDINGS` and `COLORS` in `js/posters.js`, with their pictures in `art/hist/`. Use only pictures a museum marks as CC0 or public domain, give a clue the player can see, and never offer two answers that could both be right.
+
+## Adding any other microgame
 
 Add an entry to `MICROGAMES` in `js/microgames.js`:
 
@@ -52,7 +62,7 @@ mygame: {
   }
 }
 ```
-The engine handles the timer, scoring, lives, and juice automatically. Endless picks it up at once. To put it in Daily Death, append a row to `POOLS` in `js/daily.js` starting on a future day; never edit an older row, or past days change. Use only `ctx.rng` for chance.
+The engine handles the timer, scoring, lives, and juice automatically. Endless and Daily Death both draw from the newest row of `POOLS`: append a row to `POOLS` in `js/daily.js` starting on a future day; never edit an older row, or past days change. Use only `ctx.rng` for chance.
 
 ## Deploy
 

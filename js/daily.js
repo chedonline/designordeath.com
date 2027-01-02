@@ -20,7 +20,12 @@
   // a future day. Never edit an older row, or past days would change.
   const POOLS = [
     { from: 1, ids: ["kern", "align", "center", "pick", "odd", "color-complement",
-                     "color-triad", "mix", "halve", "straighten", "lead"] }
+                     "color-triad", "mix", "halve", "straighten", "lead"] },
+    // January 4, 2027: the poster games
+    { from: 8, ids: ["typo", "liar", "join", "transplant", "sunset", "lamp", "widow",
+                     "register", "balance", "proofread", "impostor", "ghost", "yolk", "weight",
+                     "glass", "butterfly", "hang", "pencils", "bounce", "slice", "pump", "chameleon",
+                     "movement", "painter", "building", "colorname"] }
   ];
   // Choice games have no "how close", so the daily asks them harder.
   const HARDER = { pick: 2, odd: 2 };
@@ -62,6 +67,10 @@
       const d = new Date();
       return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d;
     },
+
+    // The games in rotation now. The endless run draws from these too; retired
+    // ones stay in microgames.js so past days still open.
+    pool: () => POOLS[POOLS.length - 1].ids,
 
     // The day's nine games, in order: [{ id, difficulty, seed }]
     run(day) {
