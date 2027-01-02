@@ -1,6 +1,7 @@
 /* Test pictures only: opens the app on one screen. Never part of the app. */
 (function () {
   const scene = window.SCENE;
+  localStorage.setItem("dod_met", "1");   // not a first visit, so no "the clock waits" note
   if (scene === "result") {
     const day = Daily.today(), marks = [96, 88, 100, 74, 91, 52, 83, 97, 79];
     Daily.run(day).forEach((g, i) => Daily.record(day, g.id, marks[i], ""));

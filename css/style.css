@@ -195,11 +195,17 @@ body[data-pad="1"] .pad-only { display: block; }
 .quit { width: 44px; height: 44px; margin-left: -14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .quit:hover { color: var(--accent); }
 .pips { display: flex; gap: 5px; }
+/* someone's first game ever: the clock waits, and the pen points at it */
+.held-note { display: none; position: relative; padding-left: 34px; font-size: 23px; line-height: 0.86; white-space: nowrap; }
+.held-note .pen { position: absolute; left: 0; top: 2px; width: 26px; height: 30px; }
+.held .held-note { display: block; }
+.held .pips { display: none; }
+.held .po-how, .held .mg-hint { font-size: 16px; font-weight: 680; }
 .pip { position: relative; width: 11px; height: 11px; border: 1.5px solid var(--line); }
 .pip[data-now] { border-color: var(--ink); }
 .pip[data-tier] { border-color: var(--ink); background: var(--ink); }
 .pip[data-tier="close"], .pip[data-tier="off"] { border-color: var(--accent); background: var(--accent); border-radius: 50%; }
-@media (max-width: 359px) { .pips { gap: 3px; } .pip { width: 9px; height: 9px; } .health span { gap: 3px; } .hud-right { gap: 6px; } }
+@media (max-width: 359px) { .held-note { font-size: 19px; padding-left: 28px; } .pips { gap: 3px; } .pip { width: 9px; height: 9px; } .health span { gap: 3px; } .hud-right { gap: 6px; } }
 
 /* the mark, in the Lock in button's place while the answer shows */
 .dock { display: grid; justify-items: center; align-items: center; margin-bottom: 16px; min-height: 64px; }
