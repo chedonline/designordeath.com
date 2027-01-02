@@ -74,6 +74,8 @@
     ahead: null,              // endless: the next game, { id, seed }
     current: null,
     day: 0, games: null,      // Daily Death: which day, and its nine games
+    late: false,              // a past day, played after its date
+    skill: "", before: null,  // practice: an endless run of one skill, and its score going in
     held: false,              // the first game ever, still waiting for a hand
     loading: false,           // the picture isn't here yet: no clock until it is
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
@@ -84,7 +86,8 @@
     // move, so they can read what a game is. Once only, and it never touches a score.
     met: false,
     isNew() {
-      return !this.met && !store.get("dod_met", 0) && !this.best && !Object.keys(store.get("dod_daily", null) || {}).length;
+      return !this.met && !store.get("dod_met", 0) && !this.best
+        && !Object.keys(Daily.all()).length && !store.get("dod_eye", null);
     },
     release() {
       if (!this.held || this.loading) return;
@@ -95,18 +98,24 @@
       this.startTimer(this._duration);
     },
 
-    start(mode) {
+    // skill: practice one skill (eye.js). An endless run in every other way, but it
+    // never touches the endless best: it draws from fewer games.
+    // day: a past day to catch up on. Same games, same seeds, kept apart as late.
+    start(mode, skill, day) {
       this.mode = mode || "gauntlet";
+      this.skill = skill || "";
+      this.before = skill ? Eye.score(skill) : null;
       this.lives = START_LIVES;
       this.score = 0; this.combo = 0; this.round = 0;
       this._resolved = false;
       this.rng = Math.random;
       this.ahead = null;
       if (this.mode === "daily") {
-        this.day = Daily.today();
-        if (Daily.isDone(this.day)) { UI.showResult(this.day); return; }
+        this.day = day || Daily.today();
+        this.late = this.day < Daily.today();
+        if (Daily.isDone(this.day, this.late)) { UI.showResult(this.day); return; }
         this.games = Daily.run(this.day);
-        const rec = Daily.get(this.day);
+        const rec = Daily.get(this.day, this.late);
         this.round = rec ? rec.r.length : 0;             // left halfway: carry on from there
       }
       if (this.mode === "daily") this.preload();
@@ -125,7 +134,7 @@
 
     // Endless: any game but the last one, with its own seed, like a daily game.
     draw(last) {
-      const ids = Daily.pool().filter(x => x !== last);
+      const ids = (this.skill ? Eye.games(this.skill) : Daily.pool()).filter(x => x !== last);
       const g = { id: ids[Math.floor(Math.random() * ids.length)], seed: Math.floor(Math.random() * 4294967296) };
       if (window.Posters) Posters.preload(g.id, Daily.rng(g));
       return g;
@@ -137,7 +146,7 @@
 
     // The endless best. Daily Death keeps its own results (daily.js).
     saveBest() {
-      if (this.mode !== "gauntlet" || this.score <= this.best) return;
+      if (this.mode !== "gauntlet" || this.skill || this.score <= this.best) return;
       this.best = this.score;
       store.set("dod_best_gauntlet", this.best);
     },
@@ -268,7 +277,8 @@
       this.state = "resolving";
       Input.clear();
 
-      if (daily) Daily.record(this.day, this.current.id, eye, note);
+      if (daily) Daily.record(this.day, this.current.id, eye, note, this.late);
+      if (!daily || this.late) Eye.record(this.current.id, eye, note);   // late play trains the eye, like practice
       if (after) this._wait = setTimeout(() => this.reveal(eye, note, fracLeft), after);
       else this.reveal(eye, note, fracLeft);
     },

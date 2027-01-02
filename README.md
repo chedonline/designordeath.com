@@ -19,13 +19,24 @@ Anything short of spot on shows your own answer beside the right one: red is you
 
 Fair limits: type games allow a share of the type size, never fixed pixels, so phone and desktop are equally hard. Color games compare how different two colors *look* (`looksOff` in `js/microgames.js`, OKLab distance), not raw RGB or hue degrees.
 
+Someone's very first game on a browser holds its clock until their first touch, key or stick move (`Engine.isNew`, `dod_met` in localStorage). It happens once and never changes a score.
+
 Daily results live in localStorage (`dod_daily`), saved after each game, so leaving halfway keeps your place.
+
+## Past days
+
+Home and the daily result show the last seven days, with one pen stroke under the current streak. **Past days** is a calendar back to No. 1: a finished day opens its result, a missed one can be played late with that day's own nine games. Late play is saved in `dod_late` and never touches `dod_daily`, the streak or the real day's share text; its marks are in pencil (grey) and its scores count towards Your eye, like practice. A day left halfway is finished late from where it stopped.
+
+## Your eye
+
+Scores add up to a reading in four skills (type, color, space, history), a habit when slips keep going one way, and a practice run of the weakest skill. The last five plays of each game count. Daily scores are read from `dod_daily`; endless and practice scores are kept in `dod_eye`. Practice never changes the endless best. A new game needs its id in one skill at the top of `js/eye.js`.
 
 ## Structure
 
 ```
-index.html          3 screens (home / play / over) + script order
+index.html          6 screens (home / play / over / daily result / your eye / past days) + script order
 css/style.css        the red pen look: paper, ink, one red
+og.png               the picture a shared link shows, 1200 x 630
 art/                 museum objects cut out for the poster games (`ART` and `OBJECTS` in `js/posters.js`; Cleveland Museum of Art Open Access, CC0)
 fonts/               Archivo, Reenie Beanie, Young Serif and Playfair Display, self-hosted (OFL)
 js/pen.js            the red pen: rings, ticks, hearts and the skulls, all one line width
@@ -33,6 +44,7 @@ js/microgames.js     MICROGAMES registry — add a game = one entry, no engine c
 js/posters.js        the poster games: full-color posters with one thing wrong
 js/engine.js         Engine state machine (owns the clock + scoring)
 js/daily.js          Daily Death: the day's run, saved results, streak, share text
+js/eye.js            Your eye: four skills read from saved scores, and practice runs
 js/ui.js             screens, HUD, command flash, countdown, sound
 js/app.js            boot(): feature check → wire UI → seed home
 data/content.js      DOD_CONTENT — per-microgame content pools

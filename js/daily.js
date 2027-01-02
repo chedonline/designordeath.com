@@ -10,6 +10,7 @@
   "use strict";
 
   const KEY = "dod_daily";
+  const LATE = "dod_late";                       // past days played after the fact
   const EPOCH = Date.UTC(2026, 11, 28);          // No. 1
   const ROUNDS = 9;                              // a 3 × 3 grid: one row per difficulty
   const PASS = 70, SPOT_ON = 90, CLOSE = 40;     // eye score, out of 100
@@ -46,14 +47,19 @@
 
   // { "12": { ids: [...], r: [[score, note], ...] }, ... }
   let days = {};
-  function load() {
+  // The same shape, for days played late. Late play only ever writes here, so it
+  // can't touch a real result, the streak or what was shared.
+  let late = {};
+  function read(key, old) {
     try {
-      const v = JSON.parse(localStorage.getItem(KEY));
-      if (v && typeof v === "object" && !Array.isArray(v)) days = v;
+      const v = JSON.parse(localStorage.getItem(key));
+      if (v && typeof v === "object" && !Array.isArray(v)) return v;
     } catch (e) { /* private mode: this visit only */ }
+    return old;
   }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(days)); } catch (e) { /* private mode */ }
+  function load() { days = read(KEY, days); late = read(LATE, late); }
+  function save(key, v) {
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ }
   }
 
   const Daily = {
@@ -89,20 +95,34 @@
     },
     rng(game) { return mulberry32(game.seed); },
 
-    // Results so far for a day (null = not started)
-    get(day) { return days[day] || null; },
-    isDone(day) { return !!days[day] && days[day].r.length >= ROUNDS; },
-    record(day, id, score, note) {
-      const rec = days[day] || (days[day] = { ids: [], r: [] });
+    date: (day) => new Date(EPOCH + (day - 1) * 864e5),   // read it in UTC
+
+    // Results so far for a day (null = not started). isLate: the late copy, which
+    // carries on from wherever the real run was left.
+    get(day, isLate) { return (isLate && late[day]) || days[day] || null; },
+    all() { return days; },                        // to read only (eye.js)
+    isDone(day, isLate) { const rec = this.get(day, isLate); return !!rec && rec.r.length >= ROUNDS; },
+    record(day, id, score, note, isLate) {
+      const all = isLate ? late : days, old = this.get(day, isLate);
+      const rec = all[day] || (all[day] = { ids: old ? old.ids.slice() : [], r: old ? old.r.slice() : [] });
       if (rec.r.length >= ROUNDS) return;
       rec.ids.push(id);
       rec.r.push([score, note || ""]);
-      save();
+      save(isLate ? LATE : KEY, all);
+    },
+
+    // One day on the calendar. state: alive | dead | part (left halfway) | open.
+    // late: finished, or carried on, after its own date.
+    look(day) {
+      const isLate = !this.isDone(day) && !!late[day], s = this.summary(day, isLate);
+      const done = !!s && s.results.length >= ROUNDS;
+      return { day: day, late: isLate, played: s ? s.results.length : 0, eye: done ? s.eye : null,
+        state: done ? (s.alive ? "alive" : "dead") : s ? "part" : "open" };
     },
 
     tier(score) { return score >= SPOT_ON ? "spot" : score >= PASS ? "good" : score >= CLOSE ? "close" : "off"; },
-    summary(day) {
-      const rec = days[day];
+    summary(day, isLate) {
+      const rec = this.get(day, isLate);
       if (!rec || !rec.r.length) return null;
       const s = rec.r.map(x => x[0]);
       return {
@@ -121,15 +141,15 @@
     },
 
     // Scores only: which games came up is never given away.
-    shareText(day) {
-      const s = this.summary(day);
+    shareText(day, isLate) {
+      const s = this.summary(day, isLate);
       if (!s) return "";
       const mark = { spot: "🟩", good: "🟨", close: "🟥", off: "💀" };
       const cells = s.results.map(x => mark[this.tier(x[0])]);
       const rows = [];
       for (let i = 0; i < cells.length; i += 3) rows.push(cells.slice(i, i + 3).join(""));
       const streak = day === this.today() ? this.streak() : 0;
-      return "Design or Death No. " + day + "\n"
+      return "Design or Death No. " + day + (isLate ? ", played late" : "") + "\n"
         + (s.alive ? "Alive" : "Dead") + " · Eye " + s.eye + "/100"
         + (streak > 1 ? " · " + streak + " days in a row" : "") + "\n"
         + rows.join("\n") + "\n" + SITE;
@@ -138,7 +158,7 @@
 
   load();
   // Another tab may have played: never overwrite it with an older copy.
-  window.addEventListener("storage", (e) => { if (e.key === KEY) load(); });
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === LATE) load(); });
 
   window.Daily = Daily;
 })();

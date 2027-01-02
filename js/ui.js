@@ -64,6 +64,44 @@
   const WORDS = { spot: "spot on", good: "good eye", close: "so close", off: "see me" };
   let misses = 0;               // hearts already lost this run
   let resultDay = 0;            // the day on the result screen
+  let resultLate = false;       // and whether it was played late
+  let pastDay = 0, pastToday = 0;   // the day picked on the calendar, and the date it was drawn
+
+  const fmt = (o) => new Intl.DateTimeFormat("en", Object.assign({ timeZone: "UTC" }, o));
+  const LONG = fmt({ weekday: "long", month: "long", day: "numeric" });
+  const SHORT = fmt({ month: "long", day: "numeric" });
+  const MONTH = fmt({ month: "long", year: "numeric" });
+
+  // What happened on a day, in words. The marks say it to the eye, this to a screen reader.
+  function dayWords(d) {
+    const today = d.day === Daily.today();
+    if (d.state === "open") return today ? "Today's run, still to play" : "Not played";
+    if (d.state === "part") return d.played + " of " + Daily.ROUNDS + " games played" + (d.late ? ", late" : "");
+    return (d.state === "alive" ? "Alive" : "Dead") + ", eye " + d.eye + "/100" + (d.late ? ", played late" : "");
+  }
+  // A day as a button: a label, then its mark. Late marks are in pencil, not pen.
+  function dayButton(day, label) {
+    const d = Daily.look(day), b = document.createElement("button"), top = document.createElement("span"), m = document.createElement("i");
+    b.type = "button";
+    b.className = "day";
+    b.dataset.day = day;
+    b.dataset.state = d.state;
+    if (d.late) b.dataset.late = "1";
+    if (day === Daily.today()) b.dataset.today = "1";
+    b.setAttribute("aria-label", "No. " + day + ", " + SHORT.format(Daily.date(day)) + ". " + dayWords(d));
+    top.textContent = label;
+    if (d.state === "part") m.textContent = d.played + "/" + Daily.ROUNDS;
+    else m.innerHTML = d.state === "alive" ? Pen.tick() : d.state === "dead" ? Pen.miss() : "";
+    b.append(top, m);
+    return b;
+  }
+  // A finished day opens its result, today's run starts, and a day still open is offered on the calendar.
+  function openDay(day) {
+    const d = Daily.look(day);
+    if (d.eye !== null) UI.showResult(day);
+    else if (day === Daily.today()) Engine.start("daily");
+    else UI.showPast(day);
+  }
 
   // Copy without the share sheet. Resolves true only if the text really got there.
   function copyText(text) {
@@ -97,9 +135,72 @@
         : rec ? "Finish today's run" : "Play Daily Death";
       let line = "No. " + day;
       if (done) line += " · Eye " + Daily.summary(day).eye + "/100";
-      else line += rec ? " · " + rec.r.length + " of " + Daily.ROUNDS + " done" : " · nine games, the same for everyone today";
+      else line += rec ? " · " + rec.r.length + " of " + Daily.ROUNDS + " done" : Object.keys(Daily.all()).length ? "" : " · nine games, the same for everyone today";
       if (streak > 1 || (streak && !done)) line += " · " + streak + (streak > 1 ? " days in a row" : " day in");
       $("daily-line").textContent = line;
+      // Nothing to look back on yet: a first visit stays clean.
+      const some = Object.keys(Daily.all()).length > 0;
+      $("home-week").classList.toggle("hidden", !some);
+      if (some) this.drawWeek($("home-week"));
+    },
+
+    // ---------- the last seven days ----------
+    drawWeek(el) {
+      const today = Daily.today(), from = Math.max(1, today - 6), streak = Daily.streak();
+      el.innerHTML = "";
+      for (let d = from; d <= today; d++) el.append(dayButton(d, "MTWTFSS"[(d - 1) % 7]));   // No. 1 was a Monday
+      if (streak > 1) {
+        const last = Daily.isDone(today) ? today : today - 1, first = Math.max(from, last - streak + 1), n = last - first + 1;
+        const u = document.createElement("i");
+        u.className = "week-run";
+        u.style.gridColumn = (first - from + 1) + " / span " + n;
+        u.innerHTML = Pen.run(n);
+        el.append(u);
+      }
+      Pen.fit();
+    },
+
+    // ---------- past days: a calendar back to No. 1 ----------
+    showPast(day) {
+      const today = Daily.today(), cal = $("past-cal");
+      pastToday = today;
+      let open = 0, on = 0, box = null, month = "";
+      cal.innerHTML = "";
+      for (let d = 1; d <= today; d++) {
+        const date = Daily.date(d), m = MONTH.format(date);
+        if (m !== month) {                       // newest month on top
+          month = m;
+          const sec = document.createElement("section"), h = document.createElement("h2");
+          h.textContent = m;
+          box = document.createElement("div");
+          box.className = "month";
+          sec.append(h, box);
+          cal.prepend(sec);
+        }
+        const b = dayButton(d, date.getUTCDate()), at = Daily.look(d);
+        b.style.gridColumn = (d - 1) % 7 + 1;
+        box.append(b);
+        if (Daily.isDone(d)) on++;
+        else if (d < today && at.eye === null) open = d;
+      }
+      $("past-count").textContent = !on ? "Every run since No. 1, ready to play." : on + " of " + today + (today === 1 ? " day" : " days") + " played on the day";
+      show("screen-past");
+      $("screen-past").scrollTop = 0;
+      // picked for you: the newest day still to catch up on
+      this.pickDay(day || open || today);
+      const b = cal.querySelector("[aria-pressed=true]");
+      if (b) b.scrollIntoView({ block: "nearest" });
+    },
+    pickDay(day) {
+      pastDay = day;
+      const d = Daily.look(day), today = day === Daily.today();
+      $("past-cal").querySelectorAll(".day").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.day === day)));
+      $("past-day").textContent = "No. " + day + ", " + LONG.format(Daily.date(day));
+      $("past-what").textContent = d.eye !== null ? dayWords(d) + "."
+        : today ? dayWords(d) + "."
+        : (d.state === "part" ? dayWords(d) + ". Finish it" : "Play it") + " late, just for practice. Your streak stays as it is.";
+      $("btn-past-go").textContent = d.eye !== null ? "See the result"
+        : (d.state === "part" ? "Finish" : "Play") + " No. " + day + (today ? "" : " late");
     },
     showPlay() { show("screen-play"); },
 
@@ -144,13 +245,13 @@
 
     updateHUD(e) {
       if (e.mode === "daily") {
-        const rec = Daily.get(e.day), r = rec ? rec.r : [];
+        const rec = Daily.get(e.day, e.late), r = rec ? rec.r : [];
         this.drawHealth(r.filter(x => x[0] < Daily.PASS).length);
         let pips = "";
         for (let i = 0; i < Daily.ROUNDS; i++) {
           pips += '<i class="pip"' + (i < r.length ? ' data-tier="' + Daily.tier(r[i][0]) + '"' : i === e.round - 1 ? ' data-now="1"' : "") + "></i>";
         }
-        $("pips").innerHTML = pips;
+        $("pips").innerHTML = e.late ? '<span class="late-tag">No. ' + e.day + ", played late</span>" : pips;
         $("combo").textContent = "";
         $("score").textContent = Math.max(1, e.round) + "/" + Daily.ROUNDS;
         return;
@@ -174,16 +275,64 @@
     showGameOver(e) {
       $("final-score").textContent = e.score;
       $("final-best").textContent = e.best;
+      // practice: what the run did to that skill, in place of the endless best
+      const now = e.skill ? Eye.score(e.skill) : null;
+      $("over-best").classList.toggle("hidden", !!e.skill);
+      $("over-skill").classList.toggle("hidden", now === null);
+      if (now !== null) {
+        const was = e.before;
+        $("over-skill").textContent = "Your " + Eye.name(e.skill).toLowerCase() + " eye: " + now + "/100"
+          + (was === null ? "" : was === now ? ", same as before" : (now > was ? ", up" : ", down") + " from " + was);
+      }
+      $("btn-again").textContent = e.skill ? "Practice again" : "Play again";
       $("over-skull").innerHTML = Pen.skull(3, "all");
       show("screen-over");
     },
 
+    // ---------- Your eye ----------
+    showEye() {
+      const e = Eye.read(gameName), enough = e.skills.some(s => s.score !== null);
+      const node = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+      $("eye-grade").classList.toggle("hidden", !enough);
+      $("eye-score").textContent = e.eye;
+      $("eye-ring").innerHTML = Pen.ring();
+      const list = $("eye-skills");
+      list.innerHTML = "";
+      e.skills.forEach(s => {
+        const li = node("li", "eye-skill", ""), weak = !!e.weakest && e.weakest.id === s.id;
+        li.append(node("span", "eye-name", s.name), node("b", "eye-num", s.score === null ? "–" : s.score));
+        if (weak) li.dataset.weak = "1";
+        const bar = node("i", "eye-bar", ""), fill = node("i", "", "");
+        fill.style.width = (s.score || 0) + "%";
+        bar.append(fill);
+        li.append(bar, node("small", "", s.score === null
+          ? s.count ? "One more game to read it" : s.about
+          : "Best: " + s.best.name + " " + s.best.score + (s.worst ? " · Worst: " + s.worst.name + " " + s.worst.score : "")));
+        list.append(li);
+      });
+      $("eye-habit").classList.toggle("hidden", !e.habit);
+      if (e.habit) {
+        $("eye-habit-text").textContent = e.habit.text;
+        $("eye-habit-why").textContent = e.habit.most + " of " + e.habit.all + " slips went that way";
+      }
+      // Something to practice, or the fastest way to get read at all
+      const done = Daily.isDone(Daily.today()), b = $("btn-train");
+      b.dataset.skill = e.weakest ? e.weakest.id : "";
+      b.textContent = e.weakest ? "Practice " + e.weakest.name.toLowerCase() : done ? "Play endless" : $("btn-daily").textContent;
+      $("eye-from").textContent = !enough ? "Play a few games and this page tells you what your eye is good at, and what slips past it."
+        : "From " + e.total + " answers: your last five in each game.";
+      show("screen-eye");
+      $("screen-eye").scrollTop = 0;
+    },
+
     // ---------- Daily Death result ----------
     showResult(day) {
-      const s = Daily.summary(day);
+      const late = !Daily.isDone(day), s = Daily.summary(day, late);
       if (!s) { this.showHome(Engine); return; }
       resultDay = day;
-      $("result-day").textContent = "Daily Death No. " + day;
+      resultLate = late;
+      $("result-day").textContent = "Daily Death No. " + day + (day === Daily.today() ? "" : ", " + SHORT.format(Daily.date(day)));
+      $("result-late").classList.toggle("hidden", !late);
       const w = $("result-word");
       w.textContent = s.alive ? "Alive." : "Dead.";
       w.parentNode.classList.toggle("is-dead", !s.alive);
@@ -199,9 +348,10 @@
         [["span", gameName(s.ids[i])], ["b", r[0]], ["small", r[1]]].forEach(p => {
           const n = document.createElement(p[0]); n.textContent = p[1]; cell.appendChild(n);
         });
-        cell.insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.miss());
+        cell.querySelector("b").insertAdjacentHTML("beforeend", r[0] >= Daily.PASS ? Pen.tick() : Pen.miss());
         grid.appendChild(cell);
       });
+      $("result-skills").textContent = Eye.dayLine(day, late);
       $("share-box").classList.add("hidden");
       $("btn-share").textContent = this.canShare() ? "Share result" : "Copy result";
       show("screen-result");
@@ -210,18 +360,19 @@
     },
     // Runs on a slow clock too: at midnight the page offers the new day.
     refreshResult() {
-      const fresh = Daily.today() !== resultDay;
+      const today = Daily.today(), fresh = today !== resultDay && !Daily.isDone(today);
       $("btn-next").classList.toggle("hidden", !fresh);
-      $("btn-next").textContent = "Play No. " + Daily.today();
+      $("btn-next").textContent = (Daily.get(today) ? "Finish No. " : "Play No. ") + today;
       $("btn-share").classList.toggle("btn-primary", !fresh);
       const streak = Daily.streak(), mins = Math.ceil(Daily.msToNext() / 60000);
       const h = Math.floor(mins / 60), m = mins % 60;
       $("result-next").textContent = (streak > 1 ? streak + " days in a row · " : "")
-        + (fresh ? "A new run is ready" : "No. " + (resultDay + 1) + " in " + (h ? h + "h " : "") + m + "m");
+        + (fresh ? "Today's run is ready" : "No. " + (today + 1) + " in " + (h ? h + "h " : "") + m + "m");
+      this.drawWeek($("result-week"));
     },
     canShare() { return !!navigator.share && matchMedia("(pointer: coarse)").matches; },
     share() {
-      const text = Daily.shareText(resultDay), b = $("btn-share");
+      const text = Daily.shareText(resultDay, resultLate), b = $("btn-share");
       const copy = () => copyText(text).then((ok) => {
         if (ok) {
           const label = this.canShare() ? "Share result" : "Copy result";
@@ -284,10 +435,32 @@
       const refresh = () => {
         if (!$("screen-home").classList.contains("hidden")) UI.refreshHome();
         if (!$("screen-result").classList.contains("hidden")) UI.refreshResult();
+        if (!$("screen-past").classList.contains("hidden") && pastToday !== Daily.today()) UI.showPast(pastDay);
       };
       setInterval(refresh, 20000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-      $("btn-again").addEventListener("click", () => Engine.start("gauntlet"));
+      $("btn-again").addEventListener("click", () => Engine.start("gauntlet", Engine.skill));
+      ["btn-eye", "btn-over-eye", "btn-result-eye"].forEach(id => $(id).addEventListener("click", () => UI.showEye()));
+      $("btn-eye-home").addEventListener("click", () => UI.showHome(Engine));
+      $("btn-train").addEventListener("click", (e) => {
+        const skill = e.currentTarget.dataset.skill;
+        if (skill || Daily.isDone(Daily.today())) Engine.start("gauntlet", skill); else Engine.start("daily");
+      });
+      // Past days. A tap picks a day; with keys or a controller, moving picks and A opens.
+      ["home-week", "result-week"].forEach(id => $(id).addEventListener("click", (e) => {
+        const b = e.target.closest(".day");
+        if (b) openDay(+b.dataset.day);
+      }));
+      $("past-cal").addEventListener("click", (e) => {
+        const b = e.target.closest(".day");
+        if (!b) return;
+        if (e.detail) UI.pickDay(+b.dataset.day); else openPast();
+      });
+      $("past-cal").addEventListener("focusin", (e) => { if (e.target.dataset.day) UI.pickDay(+e.target.dataset.day); });
+      const openPast = () => { if (Daily.look(pastDay).eye !== null) UI.showResult(pastDay); else Engine.start("daily", "", pastDay); };
+      $("btn-past-go").addEventListener("click", openPast);
+      ["btn-past", "btn-result-past"].forEach(id => $(id).addEventListener("click", () => UI.showPast()));
+      $("btn-past-home").addEventListener("click", () => UI.showHome(Engine));
       $("btn-home").addEventListener("click", () => UI.showHome(Engine));
       $("btn-mute").addEventListener("click", () => Sound.toggle());
     }
