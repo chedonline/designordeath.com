@@ -10,10 +10,12 @@
      grab(x, y, f)     finger f went down there; move and drop carry f too
      hold              true when letting go is not the answer yet: the game calls done
      pick(i)           tap games (tap: true): anything with data-pick is a hotspot
+     aim(x, y)         tap games: which hotspot a tap there means, or -1 for the one under it
      step(d)           keyboard and d-pad, when a game moves in whole steps
      knobs             color games: labelled sliders, from knob(); move is unused then
      press()           games of timing: every tap calls it; true means that settles it.
-                       make's third argument settles it from inside
+                       make's third argument settles it from inside. Its fourth stops the
+                       clock (true) for the beat before that, and starts it again (false)
      solve()           test hook: put everything right
    Adding a game: append to POSTERS here and add its id to the newest pool in
    daily.js. Nothing in the puzzle may give the answer away: no frame, guide or
@@ -380,8 +382,18 @@ POSTERS.push(
           n.setAttribute("transform", "translate(" + (x + ((I[0] + I[1]) / 2 - (B[0] + B[1]) / 2 * s - lean / 2) * fs) + " " + y + ") skewX(-14) scale(" + s + " 1)"); }
         else n = add(g, "text", { ...t, "font-size": fs, x }, c);
         L.push({ g, n, x, nx, y, fs, c, t }); }); });
+    // Italics lean over their neighbors: the hook of an f hangs above the next letter. So a tap
+    // belongs to the letter whose ink is nearest, not to the box it lands in.
+    let ink; const aim = (x, y) => {
+      if (!ink) { ink = new Uint8Array(W * H); const c = document.createElement("canvas"); c.width = W; c.height = H; const q = c.getContext("2d", { willReadFrequently: true });
+        L.forEach(({ n, c: ch }, i) => { q.resetTransform(); q.clearRect(0, 0, W, H); const m = st.getScreenCTM().inverse().multiply(n.getScreenCTM()); q.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+          q.font = n.getAttribute("font-size") + 'px "' + n.getAttribute("font-family") + '"'; q.fillText(ch, +n.getAttribute("x"), +n.getAttribute("y") || 0);
+          const D = q.getImageData(0, 0, W, H).data; for (let k = 0; k < ink.length; k++) if (D[k * 4 + 3] > 128) ink[k] = i + 1; }); }
+      let best = -1, near = 20 * 20; x = Math.round(x); y = Math.round(y);
+      for (let b = Math.max(0, y - 20); b <= Math.min(H - 1, y + 20); b++) for (let a = Math.max(0, x - 20); a <= Math.min(W - 1, x + 20); a++) { const i = ink[b * W + a], d = (a - x) ** 2 + (b - y) ** 2; if (i && d < near) { near = d; best = i - 1; } }
+      return best; };
     let cur = -1; const pick = (i) => { if (cur >= 0) L[cur].n.setAttribute("fill", look[1]); cur = i; L[i].n.setAttribute("fill", PAPER); };
-    return { pick, tap: true, move(dx) { if (dx) pick((Math.max(cur, 0) + (dx > 0 ? 1 : L.length - 1)) % L.length); }, solve() { pick(own); }, ready: () => cur >= 0,
+    return { pick, aim, tap: true, move(dx) { if (dx) pick((Math.max(cur, 0) + (dx > 0 ? 1 : L.length - 1)) % L.length); }, solve() { pick(own); }, ready: () => cur >= 0,
       finish() { const o = L[own], ok = cur === own; L[cur].n.setAttribute("fill", look[1]);
         o.n.setAttribute("fill", PAPER); const real = add(st, "text", { ...o.t, "font-size": o.fs, x: o.x }, o.c); real.style.animation = "fade .7s .25s backwards"; st.insertBefore(real, o.g); set(o.g, { opacity: 0.9 });
         const w = o.nx - o.x + 34; const ring = add(add(st, "svg", { x: o.x - 17, y: o.y - o.fs * 0.75, width: w, height: o.fs * 1.02, viewBox: "0 0 120 88", preserveAspectRatio: "none", overflow: "visible" }), "path", { d: RING, fill: "none", stroke: look[1], "stroke-width": PEN, "vector-effect": "non-scaling-stroke" }); ring.style.animation = "fade .5s";
@@ -425,7 +437,7 @@ POSTERS.push(
     const T = words.map((w, i) => add(st, "text", { x: 20 - sizes[i] * 0.05, y: ys[i], "font-family": "Archivo", "font-size": sizes[i], "letter-spacing": sizes[i] * -0.02, fill: i === 2 ? look[2] : look[1] }, w));
     const goal = weightFor(S / s3), put = (n, w) => { n.style.fontWeight = w.toFixed(0); }; [0, 1].forEach(i => put(T[i], weightFor(S / sizes[i])));
     let w = goal > 560 ? range(rng, 180, 330) : 880; if (rng() < 0.4 && goal < 700) w = 900; const show = () => put(T[2], w); show();
-    return { move(dx) { w = clamp(w + dx * 2.2, 100, 900); show(); }, solve() { w = goal; show(); },
+    return { move(dx) { w = clamp(w + dx * 6, 100, 900); show(); }, solve() { w = goal; show(); },
       finish() { const d = stemAt(w) * s3 / S - 1; if (Math.abs(d) > 0.045) { const g = T[2].cloneNode(true); set(g, { y: ys[2] + 72, opacity: 0.55 }); g.style.animation = "fade .5s"; st.appendChild(g); } w = goal; show();
         return { r: Math.abs(d) / 0.13, note: Math.abs(d) < 0.02 ? "the same stroke" : Math.round(Math.abs(d) * 100) + "% too " + (d < 0 ? "thin" : "thick"), key: Math.abs(d) > 0.045 ? "Yours is the faint line below. Above it, all three match." : "One stroke, three sizes." }; } }; } },
 
@@ -573,7 +585,7 @@ const OBJECTS = [
 
 POSTERS.push(
 { id: "slice", command: "SLICE!", art: (rng) => [(rng ? choose(rng, OBJECTS) : OBJECTS[0]).src], say: "Two collectors, one antique. Set the line to cut it exactly in half.",
-  make(st, rng, done) {
+  make(st, rng, done, still = () => {}) {
     const o = choose(rng, OBJECTS), k = Math.min(286 / o.w, 392 / o.h), w = o.w * k, h = o.h * k, x0 = 195 - w / 2, y0 = 272 - h / 2, id = "s" + n3++, L = 22, R = 368;
     add(st, "rect", { width: W, height: H, fill: o.f });
     const draw = (p) => add(p, "image", { href: o.src, x: x0, y: y0, width: w, height: h, style: "pointer-events:none" }), whole = draw(st);
@@ -591,11 +603,11 @@ POSTERS.push(
     const slide = (i, dy) => { y[i] = clamp(y[i] + dy, 48, 500); used[i] = true; show(); };
     return { hold: true,
       // a finger anywhere on the left half has the left handle, and the same on the right
-      grab(x, _, f) { clearTimeout(rest); const i = x < 195 ? 0 : 1; held.set(f, i); dot[i].hold(true); },
+      grab(x, _, f) { clearTimeout(rest); still(false); const i = x < 195 ? 0 : 1; held.set(f, i); dot[i].hold(true); },
       move(dx, dy, f) { if (held.has(f)) slide(held.get(f), dy); else { if (Math.abs(dx) > Math.abs(dy)) { on = dx > 0 ? 1 : 0; dot.forEach((d, i) => d.hold(i === on)); } else slide(on, dy); } },
       move2(_, dy) { slide(1, dy); }, two: (dx, dy) => { slide(0, dy); },
       // both ends set and nobody touching: a short beat to change your mind, then it cuts
-      drop(f) { const i = held.get(f); held.delete(f); if (i != null) dot[i].hold(false); if (!held.size && used[0] && used[1]) rest = setTimeout(done, 900); },
+      drop(f) { const i = held.get(f); held.delete(f); if (i != null) dot[i].hold(false); if (!held.size && used[0] && used[1]) { rest = setTimeout(done, 900); still(true); } },
       solve() { let lo = -200, hi = 760; const t = y[1] - y[0]; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; y[0] = m; y[1] = m + t; if (share() > 0.5) hi = m; else lo = m; } show(); },
       finish() { clearTimeout(rest); const s = share(); whole.remove(); ui.remove();
         const a = [0, lineAt(0)], b = [W, lineAt(W)], l = Math.hypot(W, b[1] - a[1]), n = [(b[1] - a[1]) / l, -W / l];
@@ -607,7 +619,7 @@ POSTERS.push(
         return { r: d / 4.5, note: d < 0.5 ? "as even as it gets" : m + " to " + (100 - m), key: d < 0.5 ? "Nobody can complain." : d < 4.5 ? "Close enough to stay friends." : "Somebody got the small half." }; } }; } },
 
 { id: "pump", command: "PUMP!", say: "Pump the balloon until it is as big as the other letters. Too far and it pops.",
-  make(st, rng, done) {
+  make(st, rng, done, still = () => {}) {
     const look = choose(rng, [["#ffd23f", INK, "#e2412e", "#ff9d8f"], ["#bfe3ef", "#17375e", "#f0568c", "#ffc0d6"], ["#f5b8c8", "#7a0f2e", "#1f5fd0", "#9cc2ff"], ["#1f5a4a", "#f8e9cf", "#ff8a3c", "#ffd0a8"]]);
     const lines = choose(rng, [["DO", "N*T", "POP"], ["GO", "N*W", "OK"], ["OH", "H*T", "YOU"], ["YOU", "D*", "NOT"], ["TO", "T*P", "OFF"]]);
     add(st, "rect", { width: W, height: H, fill: look[0] });
@@ -626,7 +638,7 @@ POSTERS.push(
     add(g, "path", { d: "M-6 7L0 -3L6 7Z", fill: look[2], stroke: look[2], "stroke-width": 2, "stroke-linejoin": "round" });
     let s = range(rng, 0.3, 0.42), last = 0, rest, burst = false; const show = () => { skin.style.transform = "scale(" + s * D + ")"; }; show(); skin.getBoundingClientRect(); skin.style.transition = "transform .16s cubic-bezier(.3,1.7,.5,1)";
     // quick pumps push in more air than slow ones, so ease off as it fills
-    return { press() { const now = performance.now(), quick = now - last < 270; last = now; s += quick ? 0.062 : 0.032; show(); clearTimeout(rest); if (s > 1.1) { burst = true; return true; } if (s > 0.72) rest = setTimeout(done, 1200); return false; },
+    return { press() { const now = performance.now(), quick = now - last < 270; last = now; s += quick ? 0.062 : 0.032; show(); clearTimeout(rest); still(false); if (s > 1.1) { burst = true; return true; } if (s > 0.72) { rest = setTimeout(done, 1200); still(true); } return false; },
       move() {}, solve() { s = 1; show(); },
       finish() { clearTimeout(rest);
         const guide = (y) => { const l = add(st, "line", { x1: 12, x2: 378, y1: y, y2: y, ...DOTS, stroke: look[1] }); l.style.animation = "fade .4s"; }; guide(foot[1] - D); guide(foot[1]);
@@ -743,16 +755,19 @@ const how = { movement: "tap an answer", painter: "tap an answer", building: "ta
   proofread: "tap the word", impostor: "tap the letter", yolk: "drag up to grow it, down to shrink it", weight: "drag sideways: thinner, thicker",
   butterfly: "drag the circled bug", hang: "drag the first line", pencils: "drag it to its place", bounce: "drag the bright ball",
   slice: "drag both ends. Let go and it cuts", pump: "tap fast, then slow. Stop when it fits", chameleon: "tap anywhere" };
+// Two things to set, so more time on the clock (TWO_MS in engine.js)
+const TWO = ["liar", "sunset", "glass", "slice"];
 const COLOR = ["liar", "sunset", "glass", "ghost"];
 const FONTS = ["700 40px Archivo", '27px "Young Serif"', '40px "Playfair Italic"', '40px "Playfair Bold"'];
 FONTS.forEach(f => document.fonts.load(f));
 
 function poster(game) {
-  return { id: game.id, command: game.command, poster: true,
+  return { id: game.id, command: game.command, poster: true, two: TWO.includes(game.id),
     create(stage, ctx) {
       const box = document.createElement("div"), say = document.createElement("p"), hint = document.createElement("p");
       box.className = "po"; say.className = "po-say"; hint.className = "po-how"; say.textContent = game.say;
       const hands = ctx.input !== "pointer", pad = ctx.input === "pad";
+      const still = ctx.still || (() => {});   // stops the clock while an answer settles
       const press = game.id === "pump" || game.id === "chameleon";
       if (!how[game.id]) hint.textContent = "";
       else if (hands && game.id === "slice") hint.textContent = pad ? "one stick for each end · Ⓐ to cut" : "left and right pick an end, up and down move it · Enter to cut";
@@ -773,9 +788,9 @@ function poster(game) {
           const row = document.createElement("div"), name = document.createElement("span"), track = document.createElement("div"), dot = document.createElement("i");
           row.className = "po-knob"; name.textContent = k.label; if (hands) name.append(i || K.length === 1 ? " ↑↓" : " ←→"); track.append(dot); row.append(name, track); sliders.append(row);
           const at = (e) => { const b = track.getBoundingClientRect(); return (e.clientX - b.left) / b.width; };
-          row.addEventListener("pointerdown", (e) => { if (settled || held.has(i)) return; const t = at(e), near = Math.abs(t - k.at()) * track.offsetWidth < 28; held.set(i, [e.pointerId, near ? t - k.at() : 0, k.at(), e.timeStamp]); clearTimeout(rest); if (!near) slide(i, t); try { row.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+          row.addEventListener("pointerdown", (e) => { if (settled || held.has(i)) return; const t = at(e), near = Math.abs(t - k.at()) * track.offsetWidth < 28; held.set(i, [e.pointerId, near ? t - k.at() : 0, k.at(), e.timeStamp]); clearTimeout(rest); still(false); if (!near) slide(i, t); try { row.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
           row.addEventListener("pointermove", (e) => { const h = held.get(i); if (h && h[0] === e.pointerId) slide(i, at(e) - h[1]); });
-          const up = (e) => { const h = held.get(i); if (!h || h[0] !== e.pointerId) return; held.delete(i); if (!held.size && used.size === K.length && !settled) rest = setTimeout(finish, 900); };
+          const up = (e) => { const h = held.get(i); if (!h || h[0] !== e.pointerId) return; held.delete(i); if (!held.size && used.size === K.length && !settled) { rest = setTimeout(finish, 900); still(true); } };
           row.addEventListener("pointerup", up); row.addEventListener("pointercancel", up);
           return { track, dot };
         });
@@ -789,7 +804,7 @@ function poster(game) {
       let open; const ready = new Promise(ok => { open = ok; }), ask = hint.textContent;
       const late = setTimeout(() => { if (!live) { box.classList.add("po-late"); hint.textContent = "Getting the picture…"; } }, 700);
       const begin = () => { if (gone || live) return; clearTimeout(late); if (box.classList.contains("po-late")) { box.classList.remove("po-late"); hint.textContent = ask; }
-        live = game.make(art, rng, finish); poster.live = live; if (live.knobs) panel(); open(); };
+        live = game.make(art, rng, finish, still); poster.live = live; if (live.knobs) panel(); open(); };
       // the first roll picks the picture, so roll it ahead and hand the same number back
       let first = null; const rng = () => { if (first === null) return ctx.rng(); const v = first; first = null; return v; };
       const needs = FONTS.filter(f => !document.fonts.check(f)).map(f => document.fonts.load(f).catch(() => {}));
@@ -802,7 +817,8 @@ function poster(game) {
         if (!live || settled) return;
         if (live.press) { press_(); e.preventDefault(); return; }
         const p = e.target.closest("[data-pick]");
-        if (p) { live.pick(+p.dataset.pick); finish(); e.preventDefault(); return; }
+        const near = live.aim ? live.aim(...where(e)) : -1;
+        if (p || near >= 0) { live.pick(near >= 0 ? near : +p.dataset.pick); finish(); e.preventDefault(); return; }
         if (live.tap || live.knobs) return;
         if (!live.hold && down.size) return;   // one finger, except in games with two handles
         const q = where(e); down.set(e.pointerId, q); far = 0; trail = []; if (live.grab) live.grab(q[0], q[1], e.pointerId);

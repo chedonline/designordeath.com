@@ -52,6 +52,7 @@
   const BASE_MS = 30000, STEP_MS = 0, FLOOR_MS = 30000;  // countdown per round
   // The poster games are one quick gesture ("you got to be fast", Charles, 2026-12-30).
   const POSTER_MS = (d) => Math.max(8000, 14000 - d * 2000);
+  const TWO_MS = 3000;                                   // extra, when there are two things to set
   const INTRO_MS = 700;                                  // command flash
   // Time to read the verdict. Longer when there is a slip to look at beside the answer.
   const RESOLVE_MS = { gauntlet: [1500, 2200], daily: [1800, 2600] };
@@ -78,6 +79,7 @@
     skill: "", before: null,  // practice: an endless run of one skill, and its score going in
     held: false,              // the first game ever, still waiting for a hand
     loading: false,           // the picture isn't here yet: no clock until it is
+    still: false,             // an answer is settling: the clock stops for that beat
     _resolved: false, _raf: null, _wait: null, _deadline: 0, _duration: 0,
 
     init() { this.best = store.get("dod_best_gauntlet", 0); },
@@ -201,6 +203,7 @@
       if (this.state !== "intro") return;
       this.state = "playing";
       this.held = this.isNew();
+      this.still = false;
       const ctx = {
         difficulty: this.difficulty(),
         rng: this.rng,
@@ -212,11 +215,12 @@
         // after: ms the game plays its answer out before the score shows. It counts at once.
         judge: (r, note, after) => this.onResult(eyeScore(r), note, after),
         score: (n, note) => this.onResult(n, note),
+        still: (on) => { this.still = on; },
         win: () => this.onResult(100),
         lose: () => this.onResult(0)
       };
       this.current.api = this.current.game.create(UI.stage(), ctx);
-      this._duration = this.current.game.poster ? POSTER_MS(ctx.difficulty) : Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
+      this._duration = this.current.game.poster ? POSTER_MS(ctx.difficulty) + (this.current.game.two ? TWO_MS : 0) : Math.max(FLOOR_MS, BASE_MS - this.round * STEP_MS);
       this._deadline = performance.now() + this._duration;
       UI.setCountdown(1);
       if (this.held) UI.setHeld(true);
@@ -245,7 +249,7 @@
         // a phone call shouldn't cost anyone their one run of the day.
         const now = performance.now(), gap = now - last;
         last = now;
-        if (gap > 1000 || (window.PadKit && PadKit.isOpen)) this._deadline += gap;
+        if (gap > 1000 || this.still || (window.PadKit && PadKit.isOpen)) this._deadline += gap;
         const remain = this._deadline - performance.now();
         UI.setCountdown(Math.max(0, remain / ms));
         if (remain <= 0) {
